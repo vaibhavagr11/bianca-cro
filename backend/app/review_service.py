@@ -317,6 +317,19 @@ def _priority_enabled() -> bool:
     return bool(getattr(settings, "review_priority_selection_enabled", False))
 
 
+def _priority_active(conn) -> bool:
+    """Priority selection also needs its optional migration (021_review_priority_selection).
+
+    The setting defaults to on. A deployment that has not applied the migration must keep the
+    legacy source-level path: otherwise every build fails on the missing cache table and every
+    decision on an existing card is refused as "predates priority selection".
+    """
+    if not _priority_enabled():
+        return False
+    migrated = conn.execute("select to_regclass('review_selection_cache') as found").fetchone()
+    return bool(migrated and migrated["found"] is not None)
+
+
 def _require_safe_legacy_build(conn, workspace_id) -> None:
     """Disabling a deployed selector must not revive or retire candidate-level work."""
     if _priority_enabled():
@@ -421,7 +434,7 @@ def build_proposals(conn, workspace_id, *, force: bool = False) -> dict:
     exclusions = {_source_key(r) for r in conn.execute(
         "select source, external_id, version from review_bootstrap_exclusions where workspace_id = %s", (workspace_id,))}
     limit = max(1, settings.review_build_batch)
-    priority = _priority_enabled()
+    priority = _priority_active(conn)
     selection_budget = [min(limit, max(1, getattr(settings, "review_selection_batch", 2)))]
     for deal in deals:
         existing = conn.execute(
@@ -812,7 +825,7 @@ def _require_current_content(conn, workspace_id, proposal: dict) -> list[dict]:
             raise ReviewConflict("The sales evidence changed since this card was generated. Refresh the review queue before deciding.") from exc
         versions = _content_versions(sources)
     else:
-        if _priority_enabled():
+        if _priority_active(conn):
             raise ReviewConflict("This card predates priority selection. Rebuild the review queue before deciding.")
         (next_steps, context, sources, lineage), versions = _current_content(conn, workspace_id, proposal, records)
     if (not (next_steps or context) or next_steps != proposal["next_step_bullets"]
