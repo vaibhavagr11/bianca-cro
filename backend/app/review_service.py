@@ -24,7 +24,7 @@ from psycopg.errors import UniqueViolation
 from app import db, review_selection
 from app.config import settings
 from app.extractor import SALES_SCOPES
-from app.pipeline import PipelineRow, TRACKED_FIELDS, is_working_client, normalize_name
+from app.pipeline import PipelineRow, TRACKED_FIELDS, is_excluded_sales_status, normalize_name
 from app.review_sheets import SheetsClient, SheetConflict, SheetError, SheetWorkingClient, SheetWriteUncertain
 from app.review_identity import REVIEW_ACTORS
 from app.review_content import (
@@ -427,7 +427,7 @@ def build_proposals(conn, workspace_id, *, force: bool = False) -> dict:
         existing = conn.execute(
             "select * from review_proposals where workspace_id = %s and company_id = %s"
             " and status in ('pending', 'applying') for update", (workspace_id, deal["company_id"])).fetchone()
-        if is_working_client(deal["stage"]):
+        if is_excluded_sales_status(deal["stage"]):
             if existing and existing["status"] == "pending":
                 if counts["created"] + counts["updated"] >= limit:
                     counts["remaining"] += 1
@@ -541,13 +541,13 @@ def workspace_view(conn, workspace_id) -> dict:
         statuses = SheetsClient().read_company_statuses()
     except SheetError as exc:
         raise ReviewUnavailable("Current sales status could not be confirmed from the Sheet. Refresh to try again.") from exc
-    live_sales = {name for name, stage in statuses.items() if stage is not None and not is_working_client(stage)}
+    live_sales = {name for name, stage in statuses.items() if stage is not None and not is_excluded_sales_status(stage)}
     eligible = [r for r in conn.execute(
         "select o.*, c.name, c.normalized_name, (select count(*) from review_proposals p where p.workspace_id = o.workspace_id"
         " and p.opportunity_id = o.id and p.status = 'approved') as approved from opportunities o"
         " join companies c on c.id = o.company_id where o.workspace_id = %s"
         " and (c.normalized_name = any(%s) or (o.removed_at is not null and c.normalized_name <> all(%s)))"
-        " order by c.name", (workspace_id, sorted(live_sales), sorted(statuses))) if not is_working_client(r["stage"])]
+        " order by c.name", (workspace_id, sorted(live_sales), sorted(statuses))) if not is_excluded_sales_status(r["stage"])]
     eligible_ids = [r["id"] for r in eligible if r["normalized_name"] in live_sales]
     historical_ids = [r["id"] for r in eligible]
     proposals = []
@@ -670,7 +670,7 @@ def change_status(workspace_id, row_id: str, actor: str, expected_status: str, n
         conn.commit()
         return {"rowId": row_id, "company": company, "previous": expected_status.strip(),
                 "status": live.status, "actor": actor, "mirror_refreshed": mirror_refreshed,
-                "inSalesPipeline": not is_working_client(live.status)}
+                "inSalesPipeline": not is_excluded_sales_status(live.status)}
 
 
 def _sheet_target() -> dict:
@@ -824,7 +824,7 @@ def _require_current_content(conn, workspace_id, proposal: dict) -> list[dict]:
 
 def _require_live_sales_status(sheets: SheetsClient, company: str) -> None:
     status = sheets.read_company_statuses().get(normalize_name(company))
-    if status is None or is_working_client(status):
+    if status is None or is_excluded_sales_status(status):
         raise ReviewConflict(OUTSIDE_SALES_PIPELINE)
 
 
@@ -838,7 +838,7 @@ def _prepare(conn, workspace_id, proposal_id: str, actor: str, action: str, revi
         " where p.workspace_id = %s and p.id::text = %s for update of p", (workspace_id, proposal_id)).fetchone()
     if not proposal:
         raise ReviewNotFound("This company update was not found.")
-    excluded = is_working_client(proposal["current_stage"])
+    excluded = is_excluded_sales_status(proposal["current_stage"])
     if excluded and proposal["status"] != "applying":
         raise ReviewConflict(OUTSIDE_SALES_PIPELINE)
     if proposal.get("routing_version") != ROUTING_VERSION:
@@ -891,7 +891,7 @@ def _prepare(conn, workspace_id, proposal_id: str, actor: str, action: str, revi
         if not _target_is_pinned(target):
             raise ReviewUnavailable("Pin REVIEW_SPREADSHEET_ID, REVIEW_SHEET_TAB, and a numeric REVIEW_SHEET_ID before approving.")
         live = sheets.read_company(proposal["current_company_name"])
-        if is_working_client(live.status):
+        if is_excluded_sales_status(live.status):
             raise ReviewConflict(OUTSIDE_SALES_PIPELINE)
         exact_live = _cells(live.last_progress, live.next_step, live.client_context)
         if not _same_cells(before, exact_live):
@@ -1011,7 +1011,7 @@ def decide(workspace_id, proposal_id: str, actor: str, action: str, revision: in
             "update review_decisions set write_attempts = write_attempts + 1 where id = %s returning *",
             (intent["id"],)).fetchone()
         conn.commit()  # A process interruption after this point may follow an accepted Google write.
-        excluded = is_working_client(proposal["current_stage"])
+        excluded = is_excluded_sales_status(proposal["current_stage"])
         try:
             live = sheets.apply_update(proposal["current_company_name"], before["lastProgress"], before["nextStep"],
                                        after["lastProgress"], after["nextStep"],
@@ -1055,7 +1055,7 @@ def decide(workspace_id, proposal_id: str, actor: str, action: str, revision: in
             conn.rollback()
             # The earlier committed intent remains applying. A retry recognizes Google's exact after-values.
             raise ReviewUnavailable("The Sheet write needs confirmation. Retry the saved approval to finish recording it.") from exc
-        if excluded or is_working_client(live.status):
+        if excluded or is_excluded_sales_status(live.status):
             raise ReviewConflict(OUTSIDE_SALES_PIPELINE)
         return _result(intent, proposal, mirror_refreshed)
 

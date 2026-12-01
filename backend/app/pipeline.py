@@ -68,6 +68,11 @@ def is_working_client(stage: str | None) -> bool:
     return " ".join(label.casefold().split()) in {"working client", "working clients"}
 
 
+def is_excluded_sales_status(stage: str | None) -> bool:
+    """Paused deals and working clients stay out of active sales briefs and review work."""
+    return is_paused(stage) or is_working_client(stage)
+
+
 @dataclass(frozen=True)
 class PipelineRow:
     company: str

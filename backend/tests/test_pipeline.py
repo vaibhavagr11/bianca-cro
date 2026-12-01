@@ -1,6 +1,6 @@
 import pytest
 
-from app.pipeline import is_working_client, normalize_name, parse_stage
+from app.pipeline import is_excluded_sales_status, is_working_client, normalize_name, parse_stage
 
 
 @pytest.mark.parametrize(
@@ -42,6 +42,19 @@ def test_working_client_status(stage):
 @pytest.mark.parametrize("stage", ["4. Pilot", "5. Other", "6. Former Working Client", "", None])
 def test_other_statuses_are_not_working_clients(stage):
     assert not is_working_client(stage)
+
+
+@pytest.mark.parametrize("stage", [
+    "5. Working client", " 5 ) WORKING  CLIENTS ", "Working Client",
+    "0. Paused", "Paused", "  PAUSED  ", "0) paused",
+])
+def test_paused_and_working_clients_are_excluded_from_sales(stage):
+    assert is_excluded_sales_status(stage)
+
+
+@pytest.mark.parametrize("stage", ["1. Opening", "2. In Talks", "3. Proposal", "4. Pilot", "", None])
+def test_active_sales_statuses_remain_eligible(stage):
+    assert not is_excluded_sales_status(stage)
 
 
 # --- parse_rows ---------------------------------------------------------------

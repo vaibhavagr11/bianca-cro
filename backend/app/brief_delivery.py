@@ -15,7 +15,7 @@ from app import brief_verification, db, timeline
 from app.config import settings
 from app.ingest import _workspace_id
 
-CHECKER = "brief-send-v3-hub"
+CHECKER = "brief-send-v4-paused"
 
 
 class VerificationPending(Exception):

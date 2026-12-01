@@ -23,7 +23,7 @@ from app.brief_text import prepare_table_text
 from app.config import settings
 from app.gmail import domain
 from app.ingest import _workspace_id, require_token
-from app.pipeline import is_paused, is_pilot, is_working_client, normalize_name
+from app.pipeline import is_excluded_sales_status, is_paused, is_pilot, normalize_name
 from app.pipeline_freshness import check_fresh_pipeline, require_fresh_pipeline
 from app.process import _claude
 
@@ -63,25 +63,25 @@ def _safely(what: str, compute, default=None):
 
 
 def _sales_deals(conn, workspace_id) -> tuple[dict[str, dict], dict[str, str]]:
-    """(deals the brief covers by company id, working clients as company id -> name). Working clients stay out."""
+    """(eligible deals by company id, excluded clients as company id -> name). Paused and working clients stay out."""
     active = {}
-    working_clients = {}
+    excluded_clients = {}
     for deal in conn.execute(
             "select o.id, o.company_id, c.name, o.stage, o.stage_rank, o.owner_code, o.removed_at, o.next_step"
             " from opportunities o"
             " join companies c on c.id = o.company_id where o.workspace_id = %s order by o.id",
             (workspace_id,)):
         company_id = str(deal["company_id"])
-        if is_working_client(deal["stage"]):
-            working_clients[company_id] = deal["name"]
+        if is_excluded_sales_status(deal["stage"]):
+            excluded_clients[company_id] = deal["name"]
         elif deal["removed_at"] is None:
             active[company_id] = deal
-    return active, working_clients
+    return active, excluded_clients
 
 
-def _working_client_record(record: dict, working_clients: dict[str, str]) -> bool:
+def _excluded_client_record(record: dict, excluded_clients: dict[str, str]) -> bool:
     # A rules link can identify the company even when the primary link is absent or disputed.
-    return str(record["company_id"]) in working_clients or str(record.get("rules_company_id")) in working_clients
+    return str(record["company_id"]) in excluded_clients or str(record.get("rules_company_id")) in excluded_clients
 
 
 def _company_addresses(conn, workspace_id, names: dict[str, str]) -> tuple[dict[str, set[str]], dict[str, str], dict[str, str]]:
@@ -208,7 +208,7 @@ _GENERIC_NAME_WORDS = frozenset("grupo group foods food wines wine brands brand 
                                 "holdings corp corporation limited industrias mexico argentina peru chile usa".split())
 
 
-def _deal_for_guests(guests: list[dict], deals: dict[str, dict], working_clients: dict[str, str],
+def _deal_for_guests(guests: list[dict], deals: dict[str, dict], excluded_clients: dict[str, str],
                      domain_company: dict[str, str], contact_company: dict[str, str]) -> tuple[str | None, str | None]:
     """(company id, the domain that decided it) for a meeting no other rule linked, from who is invited.
 
@@ -229,7 +229,7 @@ def _deal_for_guests(guests: list[dict], deals: dict[str, dict], working_clients
             if host in resolution.FREEMAIL or brief_v2.helpdesk_host(host):
                 continue
             label = host.split(".")[0].replace("-", "")
-            names = {**working_clients, **{company_id: d["name"] for company_id, d in deals.items()}}
+            names = {**excluded_clients, **{company_id: d["name"] for company_id, d in deals.items()}}
             for company_id, name in names.items():
                 words = [w.replace("-", "") for w in normalize_name(name).split()]
                 if any(len(w) >= 5 and w not in _GENERIC_NAME_WORDS and w in label for w in words):
@@ -239,7 +239,7 @@ def _deal_for_guests(guests: list[dict], deals: dict[str, dict], working_clients
     return next(iter(found.items()))
 
 
-def _upcoming_meetings(conn, workspace_id, today, tz, deals, working_clients, email_to_code, sales, *,
+def _upcoming_meetings(conn, workspace_id, today, tz, deals, excluded_clients, email_to_code, sales, *,
                        internal: set[str] = frozenset(), domain_company: dict[str, str] | None = None,
                        contact_company: dict[str, str] | None = None) -> list[brief.Meeting]:
     # Preserve prep only when a qualifying action is supported by this particular meeting.
@@ -256,7 +256,7 @@ def _upcoming_meetings(conn, workspace_id, today, tz, deals, working_clients, em
             " where workspace_id = %s and source = 'calendar' and occurred_at >= %s and occurred_at < %s"
             " and coalesce(meta->>'status', 'confirmed') <> 'cancelled' and (classification->>'is_commercial')::bool"
             " order by occurred_at", (workspace_id, start, start + timedelta(days=2))):
-        if _working_client_record(m, working_clients):
+        if _excluded_client_record(m, excluded_clients):
             continue
         attendees = [a for a in (m["participants"] or {}).get("attendees") or [] if a.get("address")]
         guests = [{"address": a["address"].lower(), "name": (a.get("name") or "").strip(), "response": a.get("response")}
@@ -267,13 +267,13 @@ def _upcoming_meetings(conn, workspace_id, today, tz, deals, working_clients, em
         matched_by = None
         if deal is None and not m["company_id"] and internal:
             try:
-                company_id, matched_by = _deal_for_guests(guests, deals, working_clients, domain_company or {},
+                company_id, matched_by = _deal_for_guests(guests, deals, excluded_clients, domain_company or {},
                                                           contact_company or {})
             except Exception:           # the meeting is still listed, just not tied to a deal
                 log.exception("guest matching skipped for meeting %s", m["id"])
                 company_id, matched_by = None, None
-            if company_id in working_clients:
-                continue            # a working client's meeting: out of the brief, like the rest of its activity
+            if company_id in excluded_clients:
+                continue            # an excluded client's meeting stays out, like the rest of its activity
             deal = deals.get(company_id)
         codes = sorted({email_to_code[a["address"]] for a in attendees if a.get("address") in email_to_code})
         meetings.append(brief.Meeting(m["occurred_at"].astimezone(tz), m["subject"] or "(no title)",
@@ -435,7 +435,7 @@ def build_brief_v1(dry_run: bool = False, since: datetime | None = None,
                             (workspace_id,)).fetchone()
         since = since or (last["created_at"] if last else now - timedelta(hours=24))
 
-        deals, working_clients = _sales_deals(conn, workspace_id)
+        deals, excluded_clients = _sales_deals(conn, workspace_id)
         profiles = {str(r["opportunity_id"]): r for r in conn.execute(
             "select distinct on (opportunity_id) opportunity_id, profile, generated_at, profiler_version"
             " from opportunity_profiles"
@@ -516,7 +516,7 @@ def build_brief_v1(dry_run: bool = False, since: datetime | None = None,
                 " and (classification->>'is_commercial')::bool and occurred_at >= %s"
                 " and occurred_at <= %s order by thread_id, occurred_at desc, id",
                 (workspace_id, now - timedelta(days=brief.UNANSWERED_MAX_DAYS), now)):
-            if _working_client_record(t, working_clients):
+            if _excluded_client_record(t, excluded_clients):
                 continue
             d = deals.get(str(t["company_id"]))
             senders = [p["address"] for p in (t["participants"] or {}).get("from") or []]
@@ -563,7 +563,7 @@ def build_brief_v1(dry_run: bool = False, since: datetime | None = None,
                 cands.append(c)
 
         # Meetings today and tomorrow (local time), not cancelled.
-        meetings = _upcoming_meetings(conn, workspace_id, today, tz, deals, working_clients, email_to_code, sales,
+        meetings = _upcoming_meetings(conn, workspace_id, today, tz, deals, excluded_clients, email_to_code, sales,
                                       internal=internal)
 
         # Changes since the last brief.
@@ -577,7 +577,7 @@ def build_brief_v1(dry_run: bool = False, since: datetime | None = None,
                 " join opportunities o on o.id = x.opportunity_id join companies c on c.id = o.company_id"
                 " where x.workspace_id = %s and x.detected_at > %s and x.field in ('stage', 'created', 'removed', 'owner_code')"
                 " order by x.detected_at desc", (workspace_id, since)):
-            if str(ch["company_id"]) in working_clients:
+            if str(ch["company_id"]) in excluded_clients:
                 continue
             if ch["field"] == "created" and first_pipeline_run and ch["sync_run_id"] == first_pipeline_run["id"]:
                 continue
@@ -591,7 +591,7 @@ def build_brief_v1(dry_run: bool = False, since: datetime | None = None,
                 " and occurred_at <= now() and (classification->>'is_commercial')::bool"
                 " order by source, thread_id, occurred_at desc", (workspace_id, since)):
             d = deals.get(str(r["company_id"]))
-            if not d or _working_client_record(r, working_clients):
+            if not d or _excluded_client_record(r, excluded_clients):
                 continue
             if r["source"] == "gmail":
                 senders = [p["address"] for p in (r["participants"] or {}).get("from") or []]
@@ -607,7 +607,7 @@ def build_brief_v1(dry_run: bool = False, since: datetime | None = None,
                 "select subject, company_id, rules_company_id from source_records where workspace_id = %s and source = 'calendar'"
                 " and meta->>'status' = 'cancelled' and updated_at > %s and occurred_at >= now()",
                 (workspace_id, since)):
-            if _working_client_record(r, working_clients):
+            if _excluded_client_record(r, excluded_clients):
                 continue
             d = deals.get(str(r["company_id"]))
             changes.append(brief.Change(d["name"] if d else "-", f"Meeting cancelled: {r['subject'] or '(no subject)'}",
@@ -717,7 +717,7 @@ def build_brief_v2(dry_run: bool = False, since: datetime | None = None,
                             (workspace_id,)).fetchone()
         since = since or (last["created_at"] if last else now - timedelta(hours=24))
 
-        deals, working_clients = _sales_deals(conn, workspace_id)
+        deals, excluded_clients = _sales_deals(conn, workspace_id)
         own_domains, domain_company, contact_company = _optional(
             conn, "learned company domains (guest matching, reply origin)", lambda: _company_addresses(
                 conn, workspace_id, {company_id: d["name"] for company_id, d in deals.items()}), ({}, {}, {}))
@@ -780,7 +780,7 @@ def build_brief_v2(dry_run: bool = False, since: datetime | None = None,
                 " from source_records where workspace_id = %s and source = 'gmail' and occurred_at <= %s"
                 " and (classification is null or (company_id is not null and (classification->>'is_commercial')::bool))"
                 " order by thread_id, occurred_at, external_id", (workspace_id, now)):
-            if _working_client_record(t, working_clients):
+            if _excluded_client_record(t, excluded_clients):
                 continue
             p = t["participants"] or {}
             frm = [x["address"] for x in p.get("from") or []]
@@ -898,7 +898,7 @@ def build_brief_v2(dry_run: bool = False, since: datetime | None = None,
                     if gate:
                         sources[f"thread:{thread_id}"] = ActionSource("reply", str(t["id"]), t["occurred_at"])
 
-        meetings = _upcoming_meetings(conn, workspace_id, today, tz, deals, working_clients, email_to_code, sales,
+        meetings = _upcoming_meetings(conn, workspace_id, today, tz, deals, excluded_clients, email_to_code, sales,
                                       internal=internal, domain_company=domain_company,
                                       contact_company=contact_company)
 
@@ -909,7 +909,7 @@ def build_brief_v2(dry_run: bool = False, since: datetime | None = None,
             " occurred_at, created_at"
             " from source_records where workspace_id = %s and company_id is not null and created_at > %s"
             " and (classification->>'is_commercial')::bool order by occurred_at", (workspace_id, since))
-            if not _working_client_record(record, working_clients)]
+            if not _excluded_client_record(record, excluded_clients)]
         stage_changes = conn.execute(
             "select c.name, o.company_id, x.field, x.old_value, x.new_value, x.sync_run_id from opportunity_changes x"
             " join opportunities o on o.id = x.opportunity_id join companies c on c.id = o.company_id"
@@ -1141,7 +1141,7 @@ def build_brief_v2(dry_run: bool = False, since: datetime | None = None,
 
     changes: list[brief_v2.ChangeRow] = []
     for ch in stage_changes:
-        if str(ch["company_id"]) in working_clients:
+        if str(ch["company_id"]) in excluded_clients:
             continue
         if ch["field"] == "created" and first_pipeline_run and ch["sync_run_id"] == first_pipeline_run["id"]:
             continue

@@ -19,7 +19,7 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 from app.config import settings
-from app.pipeline import is_working_client, normalize_name
+from app.pipeline import is_excluded_sales_status, normalize_name
 
 SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets"
 API_ROOT = "https://sheets.googleapis.com/v4/spreadsheets"
@@ -327,7 +327,7 @@ class SheetsClient:
             raise SheetError("An approved cell exceeds Google's 50,000-character limit. Shorten the update.")
         row = self.read_company(company)
         current = (row.last_progress, row.next_step, row.client_context)
-        if (not allow_write or is_working_client(row.status)) and not (recovering and current == after):
+        if (not allow_write or is_excluded_sales_status(row.status)) and not (recovering and current == after):
             raise SheetWorkingClient("This update is outside the sales pipeline.")
         if current == after:
             return row
