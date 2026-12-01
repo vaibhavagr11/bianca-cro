@@ -23,7 +23,7 @@ TODAY = date(2026, 11, 17)
     ("Nov 16", date(2026, 11, 16)),
     ("25/11/2026", date(2026, 11, 25)),
     ("03/04/2026", None),                   # March or April: not guessed
-    ("Nov 31, 2026", None),                 # the date Ramiro could not save on 11/12
+    ("Nov 31, 2026", None),                 # the date Rafael could not save on 11/12
     ("end of November", None),
     ("soon", None),
 ])

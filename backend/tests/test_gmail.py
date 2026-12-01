@@ -3,15 +3,15 @@ import pytest
 from app.gmail import REDACTED, process, redact_secrets, skip_reason, strip_quoted
 
 INTERNAL = {"bianca-ai.com"}
-PROJECT = {"kellogg.northwestern.edu"}
+PROJECT = {"university.example"}
 
 
 def addr(*emails):
     return {"value": [{"address": e, "name": ""} for e in emails]}
 
 
-def msg(id="m1", frm="buyer@acme.com", to=("ramiro.godfrid@bianca-ai.com",), cc=(), subject="Proposal",
-        text="Hi Ramiro, can you send pricing?", labels=("INBOX",)):
+def msg(id="m1", frm="buyer@acme.com", to=("rafael.gomez@bianca-ai.com",), cc=(), subject="Proposal",
+        text="Hi Rafael, can you send pricing?", labels=("INBOX",)):
     return {"id": id, "threadId": "t1", "labelIds": list(labels), "subject": subject,
             "date": "2026-10-21T18:57:35.000Z", "from": addr(frm), "to": addr(*to), "cc": addr(*cc), "text": text}
 
@@ -23,27 +23,27 @@ def test_external_thread_passes():
 
 
 def test_bianca_internal_thread_is_kept_for_classifier():
-    m = msg(frm="ronald.roland@bianca-ai.com")
+    m = msg(frm="rob.rivers@bianca-ai.com")
     assert skip_reason(m, INTERNAL, PROJECT, set()) is None
 
 
 def test_project_team_thread_is_skipped():
-    m = msg(frm="eren.baysal@kellogg.northwestern.edu", cc=("nicolas.casaux@bianca-ai.com",))
+    m = msg(frm="emma.brown@university.example", cc=("nora.castro@bianca-ai.com",))
     assert skip_reason(m, INTERNAL, PROJECT, set()) == "project_team"
 
 
 def test_project_team_only_thread_is_skipped():
-    m = msg(frm="eren.baysal@kellogg.northwestern.edu", to=("gibb.anella@kellogg.northwestern.edu",))
+    m = msg(frm="emma.brown@university.example", to=("grace.adams@university.example",))
     assert skip_reason(m, INTERNAL, PROJECT, set()) == "project_team"
 
 
 def test_one_external_participant_keeps_thread():
-    m = msg(frm="ramiro.godfrid@bianca-ai.com", to=("eren.baysal@kellogg.northwestern.edu",), cc=("cfo@acme.com",))
+    m = msg(frm="rafael.gomez@bianca-ai.com", to=("emma.brown@university.example",), cc=("cfo@acme.com",))
     assert skip_reason(m, INTERNAL, PROJECT, set()) is None
 
 
 def test_calendar_notification_is_skipped():
-    m = msg(frm="gus@gmail.com", subject="Accepted: Gus <> Ramiro @ Thu Oct 22, 2026 12pm - 1pm (GMT-3)")
+    m = msg(frm="gus@gmail.com", subject="Accepted: Gus <> Rafael @ Thu Oct 22, 2026 12pm - 1pm (GMT-3)")
     assert skip_reason(m, INTERNAL, PROJECT, set()) == "automated"
 
 
@@ -67,7 +67,7 @@ def test_empty_body_is_skipped():
 # --- cleaning -----------------------------------------------------------------
 
 def test_strip_quoted_gmail_wrapped_header():
-    text = "Thanks, sending tomorrow.\n\nOn Tue, Oct 20, 2026 at 3:53 PM Eren <\neren@x.edu> wrote:\n\n> Hi Nico"
+    text = "Thanks, sending tomorrow.\n\nOn Tue, Oct 20, 2026 at 3:53 PM Emma <\neren@x.edu> wrote:\n\n> Hi Nico"
     assert strip_quoted(text) == "Thanks, sending tomorrow."
 
 
@@ -116,7 +116,7 @@ def test_process_counts_skips_and_dedupes():
     batch = [
         msg(id="a"),
         msg(id="a"),
-        msg(id="b", frm="eren.baysal@kellogg.northwestern.edu"),
+        msg(id="b", frm="emma.brown@university.example"),
         msg(id="c", frm="no-reply@x.com"),
         {"labelIds": []},
     ]
@@ -140,14 +140,14 @@ def test_process_output_is_clean_and_hash_stable():
 @pytest.mark.parametrize(
     "text, leaked",
     [
-        ("CBU: 0170099220000067797370", "0170099220000067797370"),
+        ("CBU: 1234567890123456789012", "1234567890123456789012"),
         ("Alias: mi.cuenta.pagos", "mi.cuenta.pagos"),
         ("Cuenta corriente 123-456789/0", "456789"),
         ("Número de cuenta: 4021-2345-01", "2345"),
         ("IBAN: DE89 3704 0044 0532 0130 00", "3704"),
         ("SWIFT: BOFAUS3NXXX", "BOFAUS3NXXX"),
         ("Routing number 021000021 and account number 000123456789", "021000021"),
-        ("Call me at +54 911 3181-7980", "3181"),
+        ("Call me at +54 911 4000-1234", "1234"),
     ],
 )
 def test_redacts_bank_details(text, leaked):
@@ -184,7 +184,7 @@ def test_message_id_does_not_change_the_content_hash():  # existing records stay
     assert clean(base).content_hash == clean(base | {"messageId": "<a@b>"}).content_hash
 
 
-def test_gmail_payload_defaults_to_ramiros_inbox():
+def test_gmail_payload_defaults_to_rg_inbox():
     from app.ingest import GmailPayload
     assert GmailPayload(messages=[]).mailbox == "RG"
     assert GmailPayload(messages=[], mailbox="NC").mailbox == "NC"
@@ -199,11 +199,11 @@ def test_cancellation_notices_give_the_meeting_title_and_day():
 
     sent = "2026-11-11T12:40:00.000Z"
     batch = [
-        msg(id="n1", subject="Canceled event: Bianca <> Campari @ Wed Nov 11, 2026 3pm - 3:30pm (ART) (ramiro@bianca-ai.com)"),
+        msg(id="n1", subject="Canceled event: Bianca <> Campari @ Wed Nov 11, 2026 3pm - 3:30pm (ART) (rafael@bianca-ai.com)"),
         msg(id="n2", subject="Cancelled event with note: Demo: Andina @ Thu Nov 12, 2026 10am - 10:30am (GMT-3) (x@y.com)"),
         msg(id="n3", subject="Evento cancelado: Reunión Arcor @ jue 12 nov 2026 15:00 - 15:30 (ART) (x@y.com)"),
-        msg(id="n4", subject="Canceled event: Weekly sync @ Weekly on Monday (ramiro@bianca-ai.com)"),   # no single day
-        msg(id="n5", subject="Accepted: Gus <> Ramiro @ Thu Oct 22, 2026 12pm - 1pm (GMT-3)"),
+        msg(id="n4", subject="Canceled event: Weekly sync @ Weekly on Monday (rafael@bianca-ai.com)"),   # no single day
+        msg(id="n5", subject="Accepted: Gus <> Rafael @ Thu Oct 22, 2026 12pm - 1pm (GMT-3)"),
         msg(id="n6", subject="Re: Canceled event question"),
     ]
     for message in batch:

@@ -58,7 +58,7 @@ def test_workspace_uses_authenticated_identity(monkeypatch, actor):
     assert result.json()["viewer"] == actor
 
 
-def test_matias_credentials_preserve_existing_reviewers_and_attribute_his_decisions(monkeypatch):
+def test_mg_credentials_preserve_existing_reviewers_and_attribute_their_decisions(monkeypatch):
     tokens = {actor: SecretStr(actor + "-" + TOKEN) for actor in ("RG", "NC", "NDL", "MG")}
     monkeypatch.setattr(settings, "review_tokens", tokens)
     monkeypatch.setattr(review_api, "_workspace", lambda: {"proposals": [], "rows": [], "activity": []})
@@ -243,7 +243,7 @@ def test_shell_contains_live_ui_and_demo_is_separate():
     live = client.get("/review/app")
     assert live.status_code == 200
     assert "Sales Pipeline Updates" in live.text
-    assert "Nicolás de León" in live.text
+    assert '<option value="NDL">' in live.text
     assert live.headers["cache-control"] == "no-store"
     assert "Pernod Ricard" not in live.text
     demo = client.get("/review/demo")

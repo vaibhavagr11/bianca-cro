@@ -35,7 +35,7 @@ DOC = GAP.join([
         (["Campari 17/09"], date(2026, 9, 17)),
         (["Ron", "29-09"], date(2026, 9, 29)),
         (["Koala Eco <> Bianca Wed 26 August 2026 12 PM"], date(2026, 8, 26)),
-        (["Gus <> Ramiro"], None),
+        (["Gus <> Rafael"], None),
         (["Pitch at 10:30"], None),
     ],
 )

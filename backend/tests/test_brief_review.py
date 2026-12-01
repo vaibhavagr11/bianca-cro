@@ -22,7 +22,7 @@ def test_v1_verifies_dated_priority_and_shared_rows_before_rendering():
     due = brief.Row("Acme", "Send contract", NOW.date(), None, "Pilot", "Email", verification_ref="insight:one")
     priority = brief.Row("Acme", "Review pricing", None, None, "Pilot", "Email", verification_ref="thread:one")
     ndl = [brief.Row("Acme", "Send onboarding link", None, None, "Pilot", "Email", verification_ref="insight:two")]
-    sections = [{"name": "Ramiro", "short": "Ramiro", "today": [due], "week": [priority], "meetings": []}]
+    sections = [{"name": "Rafael", "short": "Rafael", "today": [due], "week": [priority], "meetings": []}]
     sources = {"insight:one": source("commitment", "msg1"), "thread:one": source("reply", "msg2"),
                "insight:two": source("commitment", "msg3")}
     states = {"msg1": "handled", "msg2": "waiting", "msg3": "unclear"}
@@ -49,7 +49,7 @@ def test_v2_checks_every_action_section_and_only_keeps_verified_done_links():
     waiting = brief_v2.Waiting("Acme", "Pilot", "Ana", NOW.date(), 4, 1, False, False, None, thread_id="sent")
     deal = brief_v2.DealView("Acme", "Pilot", 3, "RG")
     meeting = brief.Meeting(NOW, "Acme meeting", "Acme", "Pilot", ["RG"])
-    section = brief_v2.Section("RG", "Ramiro", "Ramiro", [due, reply], [(deal, recommendation, None)], [],
+    section = brief_v2.Section("RG", "Rafael", "Rafael", [due, reply], [(deal, recommendation, None)], [],
                                [(meeting, "Send a prep deck")], [followup], [], 2, [deal], 0,
                                brief_v2.Backlog(1, 1, NOW.date(), exceptions=[backlog]), waiting=[waiting])
     ndl = [brief_v2.TodayRow("Acme", "Pilot", "Due now", "Send link", "today", "NDL", None, done="insight:ndl")]

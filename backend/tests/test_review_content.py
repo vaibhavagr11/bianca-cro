@@ -378,7 +378,7 @@ from datetime import timedelta
 
 from app.review_content import answered_email_asks, is_email_ask
 
-INTERNAL = frozenset({"bianca-ai.com", "kellogg.northwestern.edu"})
+INTERNAL = frozenset({"bianca-ai.com", "university.example"})
 
 
 def mail(number, sender, to, *, hours=0, thread="thread-1", subject="Meeting next week", **overrides):
@@ -392,15 +392,15 @@ def ask(**overrides):
                       "text": "Confirm a time on Wednesday morning.", "quote": "Does Wednesday morning work?", **overrides})
 
 
-CUSTOMER_EMAIL = mail(1, "ana@redbull.com", ["nico@bianca-ai.com"])
-OUR_REPLY = mail(2, "nico@bianca-ai.com", ["ana@redbull.com"], hours=3)
+CUSTOMER_EMAIL = mail(1, "ana@drinks.example", ["nora@bianca-ai.com"])
+OUR_REPLY = mail(2, "nora@bianca-ai.com", ["ana@drinks.example"], hours=3)
 
 
 def test_an_emailed_ask_is_answered_once_bianca_writes_back_in_the_same_thread():
     assert is_email_ask(ask())
     assert answered_email_asks([ask()], [CUSTOMER_EMAIL, OUR_REPLY], INTERNAL) == {"ask-1"}
-    # The Kellogg project team writes on Bianca's behalf, as in the brief.
-    team = mail(2, "gibb@kellogg.northwestern.edu", ["ana@redbull.com"], hours=3)
+    # The project team writes on Bianca's behalf, as in the brief.
+    team = mail(2, "grace@university.example", ["ana@drinks.example"], hours=3)
     assert answered_email_asks([ask()], [CUSTOMER_EMAIL, team], INTERNAL) == {"ask-1"}
     # Stored timestamps may arrive as text.
     as_text = [{**m, "occurred_at": m["occurred_at"].isoformat()} for m in (CUSTOMER_EMAIL, OUR_REPLY)]
@@ -409,15 +409,15 @@ def test_an_emailed_ask_is_answered_once_bianca_writes_back_in_the_same_thread()
 
 @pytest.mark.parametrize("later", [
     [],                                                                               # nothing after the ask
-    [mail(2, "nico@bianca-ai.com", ["ana@redbull.com"], hours=-2)],                   # our email came before the ask
-    [mail(2, "nico@bianca-ai.com", ["ana@redbull.com"], hours=0)],                    # same instant proves nothing
-    [mail(2, "nico@bianca-ai.com", ["ana@redbull.com"], hours=3, thread="thread-2")],  # another conversation
-    [mail(2, "nico@bianca-ai.com", ["ramiro@bianca-ai.com"], hours=3)],               # an internal forward
-    [mail(2, "ana@redbull.com", ["nico@bianca-ai.com"], hours=3)],                    # the customer wrote again
-    [mail(2, "mailer-daemon@bianca-ai.com", ["ana@redbull.com"], hours=3)],           # a bounce
-    [mail(2, "nico@bianca-ai.com", ["ana@redbull.com"], hours=3, subject="Automatic reply: Meeting next week")],
-    [mail(2, "nico@bianca-ai.com", ["ana@redbull.com"], hours=3, occurred_at=None)],  # undated
-    [{**mail(2, "nico@bianca-ai.com", ["ana@redbull.com"], hours=3), "participants": None}],
+    [mail(2, "nora@bianca-ai.com", ["ana@drinks.example"], hours=-2)],                   # our email came before the ask
+    [mail(2, "nora@bianca-ai.com", ["ana@drinks.example"], hours=0)],                    # same instant proves nothing
+    [mail(2, "nora@bianca-ai.com", ["ana@drinks.example"], hours=3, thread="thread-2")],  # another conversation
+    [mail(2, "nora@bianca-ai.com", ["rafael@bianca-ai.com"], hours=3)],               # an internal forward
+    [mail(2, "ana@drinks.example", ["nora@bianca-ai.com"], hours=3)],                    # the customer wrote again
+    [mail(2, "mailer-daemon@bianca-ai.com", ["ana@drinks.example"], hours=3)],           # a bounce
+    [mail(2, "nora@bianca-ai.com", ["ana@drinks.example"], hours=3, subject="Automatic reply: Meeting next week")],
+    [mail(2, "nora@bianca-ai.com", ["ana@drinks.example"], hours=3, occurred_at=None)],  # undated
+    [{**mail(2, "nora@bianca-ai.com", ["ana@drinks.example"], hours=3), "participants": None}],
 ])
 def test_anything_short_of_a_later_reply_from_bianca_to_the_outside_keeps_the_ask(later):
     assert answered_email_asks([ask()], [CUSTOMER_EMAIL, *later], INTERNAL) == frozenset()
@@ -437,9 +437,9 @@ def test_only_next_steps_for_bianca_taken_from_one_customer_email_are_checked(ch
 
 
 def test_an_ask_in_our_own_email_or_an_automatic_message_is_never_treated_as_answered():
-    ours = mail(1, "nico@bianca-ai.com", ["ana@redbull.com"])
+    ours = mail(1, "nora@bianca-ai.com", ["ana@drinks.example"])
     assert answered_email_asks([ask()], [ours, OUR_REPLY], INTERNAL) == frozenset()
-    auto = mail(1, "noreply@redbull.com", ["nico@bianca-ai.com"])
+    auto = mail(1, "noreply@drinks.example", ["nora@bianca-ai.com"])
     assert answered_email_asks([ask()], [auto, OUR_REPLY], INTERNAL) == frozenset()
     undated = {**CUSTOMER_EMAIL, "occurred_at": None}
     assert answered_email_asks([ask()], [undated, OUR_REPLY], INTERNAL) == frozenset()
@@ -447,7 +447,7 @@ def test_an_ask_in_our_own_email_or_an_automatic_message_is_never_treated_as_ans
 
 def test_a_reply_that_is_only_about_delivery_work_does_not_answer_a_sales_ask():
     assert answered_email_asks([ask()], [CUSTOMER_EMAIL, OUR_REPLY], INTERNAL, not_sales=frozenset({"record-2"})) == frozenset()
-    second = mail(3, "nico@bianca-ai.com", ["ana@redbull.com"], hours=5)
+    second = mail(3, "nora@bianca-ai.com", ["ana@drinks.example"], hours=5)
     assert answered_email_asks([ask()], [CUSTOMER_EMAIL, OUR_REPLY, second], INTERNAL,
                                not_sales=frozenset({"record-2"})) == {"ask-1"}
 
@@ -457,7 +457,7 @@ def test_a_thread_marked_done_in_the_brief_answers_asks_up_to_that_click_only():
     assert answered_email_asks([ask()], [CUSTOMER_EMAIL], INTERNAL, thread_done={"thread-1": clicked}) == {"ask-1"}
     assert answered_email_asks([ask()], [CUSTOMER_EMAIL], INTERNAL, thread_done={"thread-2": clicked}) == frozenset()
     # A newer customer email after the click is a new ask.
-    newer = mail(3, "ana@redbull.com", ["nico@bianca-ai.com"], hours=4)
+    newer = mail(3, "ana@drinks.example", ["nora@bianca-ai.com"], hours=4)
     later_ask = ask(id="ask-2", origin_record_id="record-3")
     assert answered_email_asks([ask(), later_ask], [CUSTOMER_EMAIL, newer], INTERNAL,
                                thread_done={"thread-1": clicked}) == {"ask-1"}
@@ -487,7 +487,7 @@ VAGUE = [
     "Keep following up.", "keep following up", "Continue to follow up", "Continue following up with the customer.",
     "Keep following up with Andina", "Keep following up with Andina until they reply.",
     "Bianca should keep following up with Chifles.", "The team should continue to follow up",
-    "Ramiro to keep following up with Arca Peru", "We need to keep following up with them",
+    "Rafael to keep following up with Arca Peru", "We need to keep following up with them",
     "Follow up.", "Follow-up", "Follow up with the customer", "Follow up with them again",
     "Follow up again with Renzo", "Send a follow-up", "Send a follow-up email.", "Send another follow-up to Juan",
     "Send a reminder to the team", "Check in again", "Keep checking in with the client periodically",

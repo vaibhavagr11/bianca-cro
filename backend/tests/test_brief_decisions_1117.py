@@ -1,4 +1,4 @@
-"""Release owner's decisions of 11/17 on the review's open items. Ramiro's biggest fear is missing an email or a
+"""Release owner's decisions of 11/17 on the review's open items. Rafael's biggest fear is missing an email or a
 deadline, so nothing that needs a founder today may be hidden: "Needs you today" is never cut, every capped table
 names what it left out, and the plain-text part says what the HTML says.
 """
@@ -43,7 +43,7 @@ def test_a_deal_with_something_due_today_is_always_named_in_the_email(monkeypatc
     page, text = html.unescape(result["html"]), result["text"]
     section = result["payload"]["sections"][0]
     assert len(section["today"]) == count + 2 and section["more_today"] == 0
-    assert f"Needs you today ({count + 2})" in page and f"Ramiro {count + 2} today" in result["subject"]
+    assert f"Needs you today ({count + 2})" in page and f"{brief_api.DISPLAY['RG'][0]} {count + 2} today" in result["subject"]
     for name in (*names, "Asker", "Late Sheet"):
         assert f"<b>{name}</b>" in result["html"] and f"] {name} — " in text
     assert "more need you today" not in page + text
@@ -133,7 +133,7 @@ def test_notice_matching_more_than_one_meeting_cancels_none_and_is_logged(monkey
             self.counting = sql.startswith("select count(*) from source_records r")
             if self.counting:
                 assert "lower(btrim(r.subject)) = lower(%s)" in sql and "is distinct from 'cancelled'" in sql
-                assert sql.count("%s") == len(params) and params[1] == "30 Minute Call (Ramiro Godfrid)"
+                assert sql.count("%s") == len(params) and params[1] == "30 Minute Call (Rafael Gómez)"
             else:
                 assert sql.count("%s") == len(params)
                 updates.append(params)
@@ -149,7 +149,7 @@ def test_notice_matching_more_than_one_meeting_cancels_none_and_is_logged(monkey
         def transaction(self):
             return nullcontext()
 
-    notice = ("30 Minute Call (Ramiro Godfrid)", date(2026, 11, 11), "2026-11-11T12:40:00.000Z")
+    notice = ("30 Minute Call (Rafael Gómez)", date(2026, 11, 11), "2026-11-11T12:40:00.000Z")
     with caplog.at_level("WARNING", logger="bianca_cro.ingest"):
         assert ingest.apply_cancellation_notices(Connection(), "workspace", [notice]) == cancelled
     assert len(updates) == (0 if matches > 1 else 1)

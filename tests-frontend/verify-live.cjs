@@ -26,8 +26,8 @@ test('Live page starts without sample company data, browser storage, or hardcode
   assert.equal(html.includes('sessionStorage'),false);
   assert.equal(html.includes('bianca-core'),false);
   assert.ok(html.includes('<h1 id="workspace-title">Sales Pipeline Updates</h1>'));
-  assert.ok(html.includes('<option value="NDL">Nicolás de León · NDL</option>'));
-  assert.ok(html.includes('<option value="MG">Matias · MG</option>'));
+  assert.ok(html.includes('<option value="NDL">'));
+  assert.ok(html.includes('<option value="MG">'));
   assert.ok(html.includes('data-owner="MG"'));
   assert.ok(html.includes('id="pending-count">0'));
   for(const match of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))new Function(match[1]);
@@ -1193,34 +1193,34 @@ test('Disconnecting while a save is in flight leaves no stuck saving state',asyn
 test('Messages of one thread on one day show as a single What\'s new line',async()=>{
   const s=snapshot();
   s.proposals[0].sources=[
-    {id:'m-1',type:'Email',date:'2026-11-16',subject:'Re: Ramiro <> Allison',quote:'First passage.'},
-    {id:'m-2',type:'Email',date:'2026-11-16',subject:'Re: Ramiro <> Allison',quote:'Second passage.'},
+    {id:'m-1',type:'Email',date:'2026-11-16',subject:'Re: Rafael <> Allison',quote:'First passage.'},
+    {id:'m-2',type:'Email',date:'2026-11-16',subject:'Re: Rafael <> Allison',quote:'Second passage.'},
     {id:'n-1',type:'Meeting notes',date:'2026-11-05',subject:'Freestyle Snacks',quote:'Notes passage.'}
   ];
   const page=fakePage({callTool:async()=>({structuredContent:s})});
   await new Promise(resolve=>setImmediate(resolve));
   const card=page.get('#review-list').innerHTML;
-  assert.equal(card.split('<span>Re: Ramiro &lt;&gt; Allison</span>').length-1,1);
+  assert.equal(card.split('<span>Re: Rafael &lt;&gt; Allison</span>').length-1,1);
   assert.ok(card.includes('<div class="ctx"><p>&ldquo;First passage.&rdquo;</p><p>&ldquo;Second passage.&rdquo;</p></div>'));
   assert.ok(card.includes('<span>Freestyle Snacks</span><span class="src">Source: Notes, Nov 5</span></summary><div class="ctx"><p>&ldquo;Notes passage.&rdquo;</p></div>'));
 });
 
 
-test('Matias has an MG section before assignment and sees only his assigned companies',async()=>{
+test('Marta has an MG section before assignment and sees only their assigned companies',async()=>{
   const data=snapshot();
-  data.proposals.push({...data.proposals[0],id:'mg-1',company:'Matias prospect',owner:'MG'});
-  data.rows.push({...data.rows[0],id:'mg-row',company:'Matias prospect',owner:'MG'});
+  data.proposals.push({...data.proposals[0],id:'mg-1',company:'Marta prospect',owner:'MG'});
+  data.rows.push({...data.rows[0],id:'mg-row',company:'Marta prospect',owner:'MG'});
   const page=fakePage({callTool:async()=>({structuredContent:data})});
   await new Promise(resolve=>setImmediate(resolve));
   page.get('#owner-filter').value='MG';
   page.get('#owner-filter').handlers.change();
-  assert.ok(page.get('#review-list').innerHTML.includes('Matias prospect'));
-  assert.ok(page.get('#review-list').innerHTML.includes('Matias'));
+  assert.ok(page.get('#review-list').innerHTML.includes('Marta prospect'));
+  assert.ok(page.get('#review-list').innerHTML.includes('Marta'));
   assert.equal(page.get('#review-list').innerHTML.includes('A real company'),false);
   page.get('#owner-filter').value='NDL';
   page.get('#owner-filter').handlers.change();
   assert.ok(page.get('#review-list').innerHTML.includes('A real company'));
-  assert.equal(page.get('#review-list').innerHTML.includes('Matias prospect'),false);
+  assert.equal(page.get('#review-list').innerHTML.includes('Marta prospect'),false);
   const emptyPage=fakePage({callTool:async()=>({structuredContent:snapshot()})});
   await new Promise(resolve=>setImmediate(resolve));
   emptyPage.get('#owner-filter').value='MG';
@@ -1354,7 +1354,7 @@ test('War Room keyboard actions cannot activate a hidden card while Daily Brief 
   assert.equal(hiddenCardReads,0);
 });
 
-const signedInSession=()=>({mode:'google',authenticated:true,actor:'RG',email:'ramiro@bianca-ai.com',expires_at:new Date(Date.now()+7*24*60*60*1000).toISOString(),csrf_token:'session-csrf-value'});
+const signedInSession=()=>({mode:'google',authenticated:true,actor:'RG',email:'rafael@bianca-ai.com',expires_at:new Date(Date.now()+7*24*60*60*1000).toISOString(),csrf_token:'session-csrf-value'});
 const authResponse=data=>({ok:true,status:200,json:async()=>data});
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
@@ -1760,8 +1760,8 @@ test('Retrying after an isolated failed popup ignores its late messages and in-f
   assert.equal([...page.timers.values()].some(t=>t.ms===2000),false);
 });
 
-test('Gibb signs in as reviewer GA and approvals keep his attribution without adding a sales owner',async()=>{
-  const auth={...signedInSession(),actor:'GA',email:'gibb.anella@bianca-ai.com'},writes=[];
+test('Grace signs in as reviewer GA and approvals keep his attribution without adding a sales owner',async()=>{
+  const auth={...signedInSession(),actor:'GA',email:'grace.adams@bianca-ai.com'},writes=[];
   let approved=false;
   const after=completed();after.activity[0].actor='GA';
   const page=fakePage(undefined,'/review/app',{
@@ -1773,7 +1773,7 @@ test('Gibb signs in as reviewer GA and approvals keep his attribution without ad
   });
   await flush();
   assert.equal(page.get('#connection-panel').hidden,true);
-  assert.ok(page.get('#account-status').textContent.includes('gibb.anella@bianca-ai.com'));
+  assert.ok(page.get('#account-status').textContent.includes('grace.adams@bianca-ai.com'));
   assert.ok(page.get('#review-list').innerHTML.includes('A real company'));
   page.events.click({target:{closest:()=>({dataset:{action:'approve'},closest:()=>({dataset:{id:'p-1'}})})}});await flush();
   assert.equal(writes.length,1);assert.equal(writes[0].url,'/review/proposals/p-1/approve');

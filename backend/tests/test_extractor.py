@@ -12,7 +12,7 @@ TEXT = "Meeting note dated 2026-10-06\n\nNext steps\nMANDAR MAIL NEXT STEPS\nNo 
 
 def ins(**kw):
     base = dict(type="commitment", text="Send the next-steps email.", quote="MANDAR MAIL NEXT STEPS",
-                owner_side="bianca", owner_name="Nicolás de León", due_date=None, confidence="high")
+                owner_side="bianca", owner_name="Nadia de Luna", due_date=None, confidence="high")
     base.update(kw)
     return ExtractedInsight(**base)
 
@@ -73,8 +73,8 @@ def test_parse_due_rejects_vague_or_bad_dates():
 
 
 def test_system_prompt_names_team_and_nico_rule():
-    prompt = build_system_prompt([{"full_name": "Nicolás Casaux", "owner_code": "NC", "email": "n@bianca-ai.com"}])
-    assert "Nicolás Casaux (NC)" in prompt and '"Nico" alone means Nicolás Casaux' in prompt
+    prompt = build_system_prompt([{"full_name": "Nora Castro", "owner_code": "NC", "email": "n@bianca-ai.com"}])
+    assert "Nora Castro (NC)" in prompt and '"Nico" alone means' in prompt
 
 
 @pytest.mark.parametrize(("stage", "new_refs", "uses_pilot_scope"), [

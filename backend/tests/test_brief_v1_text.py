@@ -19,7 +19,7 @@ def test_v1_renders_prepared_narrative_and_retains_sources():
     meeting = brief.Meeting(datetime(2026, 11, 5, 12), LONG_TITLE, "FEMSA", "4. Pilot", ["RG"],
                             link="https://example.com/meeting")
     changes = [brief.Change("Delta", LONG_CHANGE, "RG", "https://example.com/change")]
-    sections = [{"name": "Ramiro", "short": "Ramiro", "today": [row, priority], "week": [],
+    sections = [{"name": "Rafael", "short": "Rafael", "today": [row, priority], "week": [],
                  "meetings": [(meeting, LONG_PREP)]}]
     fields = list(brief.table_text_fields(sections, [], changes))
     assert [field.kind for field in fields] == ["What", "What", "Meeting title", "Prep", "What changed"]
@@ -43,7 +43,7 @@ def test_v1_collector_skips_rows_the_renderers_will_not_show():
     short = brief.Row("FEMSA", "Confirm Friday's call.", TODAY, None, "4. Pilot", "Email")
     hidden = brief.Row("Delta", LONG_ACTION, TODAY, None, "4. Pilot", "Email")
     rows = [short] * brief.MAX_ROWS + [hidden]
-    sections = [{"name": "Ramiro", "short": "Ramiro", "today": rows, "week": [], "meetings": []}]
+    sections = [{"name": "Rafael", "short": "Rafael", "today": rows, "week": [], "meetings": []}]
     assert all(read_table_text(field) == short.what for field in brief.table_text_fields(sections, rows, []))
     assert brief.render(sections, rows, [], TODAY, 2).count("Confirm Friday&#x27;s call.") == 2 * brief.MAX_ROWS
 

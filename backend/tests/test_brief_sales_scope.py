@@ -24,7 +24,7 @@ def deal(key: str) -> dict:
 
 def email(key: str, company: str, body: str, *, days: int = 2, outgoing: bool = False,
           thread: str | None = None) -> dict:
-    ours = {"address": "ramiro@bianca.example", "name": "Ramiro"}
+    ours = {"address": "rafael@bianca.example", "name": "Rafael"}
     theirs = {"address": f"buyer@{company}.example", "name": "Buyer"}
     at = NOW - timedelta(days=days)
     expectation = ({"state": "expected", "latest_message_id": key, "latest_content_hash": f"h-{key}",
@@ -82,7 +82,7 @@ class BriefData:
         if "from workspaces" in query:
             return Result([{"timezone": "UTC", "internal_domains": ["bianca.example"]}])
         if "from team_members" in query:
-            return Result([{"owner_code": "RG", "full_name": "Ramiro Godfrid", "email": "ramiro@bianca.example",
+            return Result([{"owner_code": "RG", "full_name": "Rafael Gómez", "email": "rafael@bianca.example",
                             "receives_brief": True}])
         if "from briefs" in query:
             if "resurfaced" in query:
@@ -239,7 +239,7 @@ def test_brief_excludes_working_clients_after_sheet_status_changes(brief_client,
     def calendar(title, company, *, rules_company=None, status="confirmed"):
         return {"id": title, "subject": title, "company_id": company, "rules_company_id": rules_company,
                 "occurred_at": NOW + timedelta(hours=2),
-                "participants": {"attendees": [{"address": "ramiro@bianca.example"}]}, "meta": {"status": status}}
+                "participants": {"attendees": [{"address": "rafael@bianca.example"}]}, "meta": {"status": status}}
 
     meetings = [
         calendar("Delivery check-in", working["company_id"]),
@@ -429,13 +429,13 @@ def test_vendor_ticket_or_help_desk_mail_is_never_reported_as_a_customer_reply(b
     delta = deal("delta")
     reply = email("Re: store list", "delta", "Thanks, received.", days=0)
     ticket = email("[VIP Help Center] Request #48213: store file", "delta", "Your request was updated.", days=0)
-    ticket["participants"]["from"] = [{"address": "support@vtinfo.zendesk.com", "name": "VIP Support"}]
+    ticket["participants"]["from"] = [{"address": "support@datavendor.zendesk.com", "name": "VIP Support"}]
     agent = email("Re: VIP data access", "delta", "We reset the access.", days=0)
-    agent["participants"]["from"] = [{"address": "support@vtinfo.zendesk.com", "name": "VIP Support"}]
+    agent["participants"]["from"] = [{"address": "support@datavendor.zendesk.com", "name": "VIP Support"}]
     vendor = email("Data feed timing", "delta", "The feed runs on Mondays.", days=0)
-    vendor["participants"]["from"] = [{"address": "ops@vtinfo.com", "name": "Vendor Ops"}]
+    vendor["participants"]["from"] = [{"address": "ops@datavendor.com", "name": "Vendor Ops"}]
     domains = [{"domain": "delta.example", "company_id": "delta", "evidence_count": 9, "origin": "learned"},
-               {"domain": "vtinfo.com", "company_id": "delta", "evidence_count": 2, "origin": "learned"}]
+               {"domain": "datavendor.com", "company_id": "delta", "evidence_count": 2, "origin": "learned"}]
     for message in (ticket, agent, vendor):          # one record per thread, so each can produce a change row
         client = brief_client(BriefData([delta], [message], [], [], domains=domains))
         result = client.post("/brief/build?dry_run=true&version=v2", headers={"X-Ingest-Token": "test-token"}).json()
@@ -457,7 +457,7 @@ def test_vendor_ticket_or_help_desk_mail_is_never_reported_as_a_customer_reply(b
 # ---- findings 11 and 5 (11/09 evals): prep was blank on every meeting; prep ignored the invite's guest
 
 def _meeting(title, company, guests=(), *, hours=3):
-    people = [{"address": "ramiro@bianca.example", "name": "Ramiro", "response": "accepted"}, *guests]
+    people = [{"address": "rafael@bianca.example", "name": "Rafael", "response": "accepted"}, *guests]
     return {"id": title, "subject": title, "company_id": company, "rules_company_id": None,
             "occurred_at": NOW + timedelta(hours=hours), "participants": {"attendees": people},
             "meta": {"status": "confirmed"}}
@@ -605,14 +605,14 @@ def test_ineligible_status_checks_do_not_surface_in_brief_or_full_view(
 def test_every_meeting_tied_to_a_deal_gets_a_prep_line(monkeypatch, brief_client, verification):
     monkeypatch.setattr(brief_api, "create_gate", lambda *_: PassingGate())
     ana = {"address": "ana@owing.example", "name": "Ana Ruiz", "response": "accepted"}
-    ally = {"address": "ally@freestylesnacking.com", "name": "", "response": "accepted"}
+    ally = {"address": "ally@freestylesnacks.example", "name": "", "response": "accepted"}
     stranger = {"address": "sam@unknown-firm.com", "name": "Sam", "response": "needsAction"}
     deals = [deal("owing"), deal("quiet"), {**deal("Freestyle Snacks"), "company_id": "freestyle"}]
     insights = [insight("promise", "owing", "Send the pilot pricing", SALES)]
     meetings = [
         _meeting("Pricing review", "owing", [ana]),
         _meeting("Catch-up", "quiet", [{"address": "leo@quiet.example", "name": "Leo", "response": "declined"}]),
-        _meeting("30 Minute Call (Ramiro Godfrid)", None, [ally]),
+        _meeting("30 Minute Call (Rafael Gómez)", None, [ally]),
         _meeting("Intro call", None, [stranger]),
     ]
     client = brief_client(BriefData(deals, [], insights, [], meetings=meetings))
@@ -625,9 +625,9 @@ def test_every_meeting_tied_to_a_deal_gets_a_prep_line(monkeypatch, brief_client
     assert prep["Catch-up"] == ("quiet", "Leo declined the invite - confirm it is still on. "
                                          "No open item on record - last contact Nov 3.")
     # Finding 5: the accepted guest's domain names a pipeline company, so the meeting is tied to that deal.
-    assert prep["30 Minute Call (Ramiro Godfrid)"] == (
-        "Freestyle Snacks", "With ally@freestylesnacking.com (accepted). No open item on record - last contact Nov 3. "
-                            "(deal matched by guest domain freestylesnacking.com)")
+    assert prep["30 Minute Call (Rafael Gómez)"] == (
+        "Freestyle Snacks", "With ally@freestylesnacks.example (accepted). No open item on record - last contact Nov 3. "
+                            "(deal matched by guest domain freestylesnacks.example)")
     assert prep["Intro call"] == (None, "With Sam (not yet answered). No pipeline deal matched - check who this is with.")
     for title, (linked, line) in prep.items():
         assert line and line in html.unescape(result["html"]) and line in result["text"]
@@ -636,7 +636,7 @@ def test_every_meeting_tied_to_a_deal_gets_a_prep_line(monkeypatch, brief_client
 
 def test_guest_domain_matching_needs_one_distinctive_company_and_respects_working_clients(brief_client):
     grupo = {"address": "ana@grupobimbo.com", "name": "Ana", "response": "accepted"}
-    koala = {"address": "kim@koalaeco.com", "name": "Kim", "response": "accepted"}
+    koala = {"address": "kim@koala.example", "name": "Kim", "response": "accepted"}
     known = {"address": "pat@kof.example", "name": "Pat", "response": "accepted"}
     deals = [{**deal("Grupo Pelon"), "company_id": "pelon"}, {**deal("FEMSA MX"), "company_id": "femsa"},
              {**deal("Koala Eco"), "company_id": "koala", "stage": "5. Working client", "stage_rank": 5}]
@@ -740,7 +740,7 @@ def test_no_table_lists_more_than_seven_rows_and_says_how_many_were_left_out(mon
     assert len(founder["meetings"]) == 7 and founder["more_meetings"] == 2
     assert len(founder["waiting"]) <= 7
     assert len(founder["waiting"]) + founder["more_waiting"] == (9 if verification == "off" else len(founder["waiting"]))
-    assert "Ramiro 9 today" in result["subject"]
+    assert f"{brief_api.DISPLAY['RG'][0]} 9 today" in result["subject"]
     page = html.unescape(result["html"])
     assert "Needs you today (9)" in page and "more need you today" not in page + result["text"]
     for body in (page, result["text"]):                                 # a capped table names what it left out
@@ -836,7 +836,7 @@ def test_pilot_deal_shows_only_items_classified_as_deal_progression(monkeypatch,
     assert product_work[0] in relaxed["html"]
 
 
-# ---- findings 4 and 16 (11/09 evals): "Send Patricio the overview" although Ramiro had already replied to him
+# ---- findings 4 and 16 (11/09 evals): "Send Patricio the overview" although Rafael had already replied to him
 
 @pytest.mark.parametrize("verification", ["off", "shadow"])
 def test_suggestion_whose_thread_we_already_answered_is_flagged_or_left_to_the_pre_send_check(
@@ -851,7 +851,7 @@ def test_suggestion_whose_thread_we_already_answered_is_flagged_or_left_to_the_p
     monkeypatch.setattr(brief_api, "create_gate", lambda *_: Gate())
     ask = email("patricio-ask", "FEMSA MX", "Could you walk us through the whitespace analysis?", days=6,
                 thread="femsa-thread")
-    reply = email("ramiro-reply", "FEMSA MX", "Hi Patricio, here is the overview.", days=4, outgoing=True,
+    reply = email("rafael-reply", "FEMSA MX", "Hi Patricio, here is the overview.", days=4, outgoing=True,
                   thread="femsa-thread")
     reply["reply_expectation"] = None
     other = email("other-ask", "Other Co", "Could you share a case study?", days=6, thread="other-thread")

@@ -3,15 +3,15 @@ from app.gmail import REDACTED
 from app.google_calendar import clean, clean_description, process, skip_reason
 
 INTERNAL = {"bianca-ai.com"}
-PROJECT = {"kellogg.northwestern.edu"}
-ME = {"email": "ramiro.godfrid@bianca-ai.com", "self": True, "responseStatus": "accepted"}
+PROJECT = {"university.example"}
+ME = {"email": "rafael.gomez@bianca-ai.com", "self": True, "responseStatus": "accepted"}
 
 
 def event(id="e1", attendees=None, summary="Acme <> Bianca", **extra):
     base = {"id": id, "status": "confirmed", "summary": summary,
             "start": {"dateTime": "2026-10-22T15:00:00Z"}, "end": {"dateTime": "2026-10-22T16:00:00Z"},
             "attendees": attendees if attendees is not None else [ME, {"email": "jane@acme.com", "displayName": "Jane"}],
-            "organizer": {"email": "ramiro.godfrid@bianca-ai.com", "self": True}}
+            "organizer": {"email": "rafael.gomez@bianca-ai.com", "self": True}}
     base.update(extra)
     return base
 
@@ -30,12 +30,12 @@ def test_room_resource_does_not_count_as_attendee():
 
 
 def test_internal_only_is_skipped():
-    team = [ME, {"email": "nicolas.casaux@bianca-ai.com"}]
+    team = [ME, {"email": "nora.castro@bianca-ai.com"}]
     assert skip_reason(event(attendees=team), INTERNAL, PROJECT) == "internal_only"
 
 
 def test_project_team_is_skipped():
-    team = [ME, {"email": "eren.baysal@kellogg.northwestern.edu"}]
+    team = [ME, {"email": "emma.brown@university.example"}]
     assert skip_reason(event(attendees=team), INTERNAL, PROJECT) == "project_team"
 
 
@@ -58,7 +58,7 @@ def test_description_drops_meet_boilerplate_and_redacts():
 def test_clean_event_fields_and_hash_stability():
     a, b = clean(event()), clean(event())
     assert a.starts_at == "2026-10-22T15:00:00Z"
-    assert {p["address"] for p in a.participants["attendees"]} == {"ramiro.godfrid@bianca-ai.com", "jane@acme.com"}
+    assert {p["address"] for p in a.participants["attendees"]} == {"rafael.gomez@bianca-ai.com", "jane@acme.com"}
     assert a.meta["status"] == "confirmed" and not a.meta["recurring"]
     assert a.content_hash == b.content_hash
 

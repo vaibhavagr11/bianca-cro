@@ -185,7 +185,7 @@ def test_split_followups_without_a_cadence_is_the_function_from_before_1117():
 def test_quiet_batch_skips_a_deal_that_has_a_meeting_today_or_tomorrow():
     views = {name: DealView(name, "2. In Talks", 2, "RG", None) for name in ("Meeting Co", "Quiet Co")}
     meeting = Meeting(NOW, "Intro call", "Meeting Co", "2. In Talks", ["RG"])
-    section = build_section("RG", "Ramiro Godfrid", "Ramiro", views, [], [(meeting, "")], TODAY, {"RG": "Ramiro"},
+    section = build_section("RG", "Rafael Gómez", "Rafael", views, [], [(meeting, "")], TODAY, {"RG": "Rafael"},
                             resurface=3)
     assert [v.deal for v in section.resurfaced] == ["Quiet Co"] and section.quiet_in_talks == 1
 

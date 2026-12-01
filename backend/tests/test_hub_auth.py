@@ -28,7 +28,7 @@ from app.config import Settings, settings
 from app.main import app
 
 ORIGIN = "https://hub.example.com"
-EMAIL = "ramiro@bianca-ai.com"
+EMAIL = "rafael@bianca-ai.com"
 COOKIE = "a" * 43
 STATE = "b" * 43
 BROWSER = "c" * 43
@@ -223,20 +223,20 @@ def test_google_token_signature_and_identity_are_verified(monkeypatch, signing_k
     assert verify_token(monkeypatch, signing_key, claims) == {"google_sub": "google-user-1", "email": EMAIL, "actor": "RG"}
 
 
-def test_approved_gibb_google_identity_is_its_own_reviewer(monkeypatch, signing_key, claims):
-    email = "gibb.anella@bianca-ai.com"
+def test_approved_ga_google_identity_is_its_own_reviewer(monkeypatch, signing_key, claims):
+    email = "grace.adams@bianca-ai.com"
     monkeypatch.setattr(settings, "hub_google_users", {EMAIL: "RG", email: "GA"})
-    claims.update(email=email, sub="google-gibb-subject")
+    claims.update(email=email, sub="google-ga-subject")
     assert hub_auth._configuration()[1] == {EMAIL: "RG", email: "GA"}
     assert verify_token(monkeypatch, signing_key, claims) == {
-        "google_sub": "google-gibb-subject", "email": email, "actor": "GA",
+        "google_sub": "google-ga-subject", "email": email, "actor": "GA",
     }
 
 
-def test_gibb_session_keeps_own_attribution_and_does_not_grant_machine_or_connector_access(monkeypatch, client, active_session):
-    email = "gibb.anella@bianca-ai.com"
+def test_ga_session_keeps_own_attribution_and_does_not_grant_machine_or_connector_access(monkeypatch, client, active_session):
+    email = "grace.adams@bianca-ai.com"
     monkeypatch.setattr(settings, "hub_google_users", {EMAIL: "RG", email: "GA"})
-    active_session.update(google_sub="google-gibb-subject", email=email, actor="GA")
+    active_session.update(google_sub="google-ga-subject", email=email, actor="GA")
     monkeypatch.setattr(review_api, "_workspace", lambda: {"rows": [], "activity": []})
     assert client.get("/auth/session").json()["actor"] == "GA"
     assert client.get("/review/workspace").json()["viewer"] == "GA"
@@ -245,14 +245,14 @@ def test_gibb_session_keeps_own_attribution_and_does_not_grant_machine_or_connec
                         calls.append((actor, action)) or {"status": "ignored"})
     headers = {"Origin": ORIGIN, "X-CSRF-Token": hub_auth._proof(COOKIE, "hub-csrf-v1")}
     response = client.post(f"/review/proposals/{uuid4()}/ignore", headers=headers,
-                           json={"revision": 1, "idempotency_key": "gibb-decision-0001"})
+                           json={"revision": 1, "idempotency_key": "ga-decision-0001"})
     assert response.status_code == 200 and calls == [("GA", "ignore")]
     assert client.post("/review/build", headers=headers).status_code == 401
     assert client.post("/brief/build", headers=headers).status_code == 401
     assert client.get("/review/mcp").status_code == 401
     with pytest.raises(ValidationError):
         Settings(database_url="postgresql://test:test@localhost:1/test", ingest_token="test", _env_file=None,
-                 sales_mcp_founders={"google-gibb-subject": "GA"})
+                 sales_mcp_founders={"google-ga-subject": "GA"})
 
 
 def test_approved_secondary_domain_email_requires_configured_workspace_domain(monkeypatch, signing_key, claims):

@@ -83,8 +83,8 @@ def test_render_layout_a_tables_escaped_with_priorities():
     from app.brief import Row, priority_rows, render
     chosen = [Candidate("C1", "Pernod <Ricard>", "3. Proposal", "RG", "blocker", "Blocks data", "Sign NDA", 60,
                         link="https://x", source="Deal profile")]
-    m = Meeting(datetime(2026, 10, 22, 12, 0), "Gus <> Ramiro", "Campari", "4. Pilot", ["RG"])
-    sections = [{"name": "Ramiro Godfrid", "short": "Ramiro",
+    m = Meeting(datetime(2026, 10, 22, 12, 0), "Gus <> Rafael", "Campari", "4. Pilot", ["RG"])
+    sections = [{"name": "Rafael Gómez", "short": "Rafael",
                  "today": [Row("FEMSA Arg", "Send next-steps email", TODAY - timedelta(days=2), "NC", "5. Working client",
                                "Notes · Oct 06")] + priority_rows(chosen),
                  "week": [], "meetings": [(m, "Ask about offer")]}]
@@ -92,12 +92,12 @@ def test_render_layout_a_tables_escaped_with_priorities():
     assert "To do today" in body and "(2)" in body and "Due this week" in body and "Nothing else due" in body
     assert "Pernod &lt;Ricard&gt;" in body and "<b>Priority:</b> Sign NDA" in body and "Blocks data" in body
     assert "2 days late" in body and "Working client" in body and "5. Working" not in body
-    assert "Gus &lt;&gt; Ramiro" in body and "Stage: 3 → 4" in body and "28 active deals" in body
+    assert "Gus &lt;&gt; Rafael" in body and "Stage: 3 → 4" in body and "28 active deals" in body
 
 
 def test_subject_counts_per_founder():
-    s = [{"short": "Ramiro", "today": [1, 2], "week": [3]}, {"short": "Nico", "today": [], "week": []}]
-    assert subject(s, TODAY) == "Bianca pipeline · Thu, Oct 22 · Ramiro 2 today, 1 this week · Nico 0 today, 0 this week"
+    s = [{"short": "Rafael", "today": [1, 2], "week": [3]}, {"short": "Nico", "today": [], "week": []}]
+    assert subject(s, TODAY) == "Bianca pipeline · Thu, Oct 22 · Rafael 2 today, 1 this week · Nico 0 today, 0 this week"
 
 
 def test_build_requires_token():

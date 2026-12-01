@@ -1,7 +1,7 @@
 from app.resolution import Evidence, decide, external_addresses, resolve, rules_company
 
 NAMES = {"acme": "Acme Foods", "globex": "Globex"}
-INTERNAL, PROJECT = {"bianca-ai.com"}, {"kellogg.northwestern.edu"}
+INTERNAL, PROJECT = {"bianca-ai.com"}, {"university.example"}
 
 
 def ev(company, *emails, confident=True):
@@ -12,8 +12,8 @@ def ev(company, *emails, confident=True):
 def test_external_addresses_excludes_bianca_project_and_rooms():
     participants = {
         "from": [{"address": "Jane@Acme.com", "name": "Jane"}],
-        "to": [{"address": "ramiro.godfrid@bianca-ai.com"}],
-        "cc": [{"address": "eren@kellogg.northwestern.edu"}],
+        "to": [{"address": "rafael.gomez@bianca-ai.com"}],
+        "cc": [{"address": "emma@university.example"}],
         "attendees": [{"address": "room@resource.calendar.google.com"}],
     }
     assert external_addresses(participants, INTERNAL, PROJECT) == {"jane@acme.com": "Jane"}

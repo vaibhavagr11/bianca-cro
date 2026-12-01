@@ -29,7 +29,7 @@ def record(**overrides):
 def insight(**overrides):
     return {"id": "ephemeral-insight-1", "source_record_ids": [RECORD], "type": "commitment",
             "text": "Send the pilot checklist.", "quote": "We will send the pilot checklist by Thursday.",
-            "owner_side": "bianca", "owner_name": "Nicolás de León", "due_date": "2026-11-05",
+            "owner_side": "bianca", "owner_name": "Nadia de Luna", "due_date": "2026-11-05",
             "occurred_at": NOW, "status": "open", **overrides}
 
 
@@ -68,7 +68,7 @@ def test_source_identity_survives_reextraction_and_mailbox_aliases_but_not_real_
 
 def test_existing_insight_wording_owner_and_due_date_are_preserved_and_quoted():
     bullets, _, sources, _ = review.proposal_content([record()], [insight()])
-    assert bullets == ["We owe: Send the pilot checklist. (owner: Nicolás de León) — due 2026-11-05"]
+    assert bullets == ["We owe: Send the pilot checklist. (owner: Nadia de Luna) — due 2026-11-05"]
     assert sources[0]["quote"] == insight()["quote"]
     assert sources[0]["date"] == "2026-11-02"
     assert sources[0]["recordedAt"] == NOW.isoformat()
@@ -655,7 +655,7 @@ def test_mirror_refresh_recomputes_pipeline_hash_and_only_updates_reviewed_cells
         def execute(self, sql, params=()):
             if sql.startswith("select o.*"):
                 return Result([{"id": OPPORTUNITY, "name": "Pernod Ricard", "country": "ARG", "owner_code": "NDL",
-                                "stage": "4. Pilot", "primary_buyer": "Commercial", "contacts_text": "Tomás",
+                                "stage": "4. Pilot", "primary_buyer": "Commercial", "contacts_text": "Tom",
                                 "last_progress": "Old progress", "next_step": "Old next step", "client_context": "", "removed_at": None}])
             self.writes.append((sql, params))
             return Result([{"id": "sync-run"}]) if "returning id" in sql else Result([])
@@ -853,7 +853,7 @@ def test_builder_rebuilds_legacy_pending_cards_from_typed_sources_and_captures_c
     assert review.build_proposals(conn, WORKSPACE, force=True)["updated"] == 1
     result = conn.proposals["company-0"]
     assert result["routing_version"] == 1
-    assert result["next_step_bullets"] == ["We owe: Send the pilot checklist. (owner: Nicolás de León) — due 2026-11-05"]
+    assert result["next_step_bullets"] == ["We owe: Send the pilot checklist. (owner: Nadia de Luna) — due 2026-11-05"]
     assert result["snapshot_client_context"] == "Current synced context"
     assert result["revision"] == 2
 
@@ -1022,7 +1022,7 @@ def test_context_mirror_updates_tracked_value_and_logs_its_change():
         def execute(self, sql, params=()):
             if sql.startswith("select o.*"):
                 return Result([{"id": OPPORTUNITY, "name": "Pernod Ricard", "country": "ARG", "owner_code": "NDL",
-                                "stage": "4. Pilot", "primary_buyer": "Commercial", "contacts_text": "Tomás",
+                                "stage": "4. Pilot", "primary_buyer": "Commercial", "contacts_text": "Tom",
                                 "last_progress": "Old progress", "next_step": "Old next step", "client_context": "Old context",
                                 "removed_at": None}])
             self.writes.append((sql, params))
@@ -1520,14 +1520,14 @@ REPLY_RECORD = "77777777-7777-7777-7777-777777777777"
 def customer_email(**overrides):
     values = {"id": ASK_RECORD, "external_id": "message-ask", "thread_id": "thread-ask", "company_id": COMPANY,
               "body": "Does Wednesday morning work for the meeting? We also need the store list.",
-              "participants": {"from": [{"address": "ana@redbull.com"}], "to": [{"address": "nico@bianca-ai.com"}]}}
+              "participants": {"from": [{"address": "ana@drinks.example"}], "to": [{"address": "nora@bianca-ai.com"}]}}
     return record(**{**values, **overrides})
 
 
 def our_reply(**overrides):
     values = {"id": REPLY_RECORD, "external_id": "message-reply", "thread_id": "thread-ask", "company_id": COMPANY,
               "body": "Wednesday 11 AM works for us.", "occurred_at": NOW + timedelta(hours=2),
-              "participants": {"from": [{"address": "nico@bianca-ai.com"}], "to": [{"address": "ana@redbull.com"}]}}
+              "participants": {"from": [{"address": "nora@bianca-ai.com"}], "to": [{"address": "ana@drinks.example"}]}}
     return record(**{**values, **overrides})
 
 
@@ -1582,7 +1582,7 @@ class MailBuild(BuildConnection):
 
 
 def build_settings(monkeypatch):
-    monkeypatch.setattr(review, "settings", SimpleNamespace(review_build_batch=20, project_team_domains=["kellogg.northwestern.edu"]))
+    monkeypatch.setattr(review, "settings", SimpleNamespace(review_build_batch=20, project_team_domains=["university.example"]))
 
 
 def ask_build(messages, **mail_options):
@@ -1699,7 +1699,7 @@ def mail_service(monkeypatch):
         monkeypatch.setattr(review, "settings", SimpleNamespace(
             review_spreadsheet_id="14lXRsWoEY63tOsz4SwggiItgTNPFWI4KDVTLay3MLDw", review_sheet_tab="Pipeline",
             review_sheet_id=1869050409, review_client_context_mode="append", review_build_batch=20,
-            project_team_domains=["kellogg.northwestern.edu"]))
+            project_team_domains=["university.example"]))
         monkeypatch.setattr(review.db, "connect", store.connect)
         monkeypatch.setattr(review, "SheetsClient", lambda: sheets)
         monkeypatch.setattr(review, "_mirror_approval", lambda *args: True)

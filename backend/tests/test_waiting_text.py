@@ -36,7 +36,7 @@ def waiting(**changes):
 
 def section(row):
     return brief_v2.Section(
-        code="NC", name="Nico Casaux", short="Nico", today=[], highlights=[], also_active=[], meetings=[],
+        code="NC", name="Nora Castro", short="Nico", today=[], highlights=[], also_active=[], meetings=[],
         followups=[], followup_deals=[], more_followups=0, unclear=[], dormant=0,
         backlog=brief_v2.Backlog(), waiting=[row],
     )
