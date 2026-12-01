@@ -242,8 +242,8 @@ class FakeSheets:
         current, before, after = ((self.last_progress, self.next_step, self.client_context),
                                   (old_last, old_next, expected_client_context), (new_last, new_next, new_client_context))
         if self.flip_on_apply:
-            self.status = "5. Working client"
-        if not allow_write or review.is_working_client(self.status):
+            self.status = self.flip_on_apply if isinstance(self.flip_on_apply, str) else "5. Working client"
+        if not allow_write or review.is_excluded_sales_status(self.status):
             if recovering and current == after:
                 return self.read_company(company)
             raise review.SheetWorkingClient("outside sales")
@@ -596,13 +596,14 @@ def test_builder_does_not_recreate_ignored_or_approved_source_versions(monkeypat
     assert not conn.proposals
 
 
-def test_builder_withdraws_working_client_pending_cards_without_consuming_evidence(monkeypatch):
+@pytest.mark.parametrize("excluded_stage", ["5. Working client", "0. Paused", "Paused"])
+def test_builder_withdraws_excluded_client_pending_cards_without_consuming_evidence(monkeypatch, excluded_stage):
     monkeypatch.setattr(review, "settings", SimpleNamespace(review_build_batch=20))
     conn = BuildConnection(3)
-    conn.deals[1]["stage"] = "5. Working client"
+    conn.deals[1]["stage"] = excluded_stage
     assert review.build_proposals(conn, WORKSPACE)["created"] == 2
     assert "company-1" not in conn.proposals
-    conn.deals[0]["stage"] = "5. Working client"
+    conn.deals[0]["stage"] = excluded_stage
     assert review.build_proposals(conn, WORKSPACE, force=True)["updated"] == 1
     assert conn.proposals["company-0"]["status"] == "superseded"
     assert conn.proposals["company-2"]["status"] == "pending"
@@ -691,20 +692,22 @@ def test_removed_company_cannot_be_approved(service):
 
 @pytest.mark.parametrize("action", ["approve", "ignore"])
 @pytest.mark.parametrize("status_source", ["synced", "live"])
-def test_working_client_stale_decision_is_rejected_before_intent_or_write(service, action, status_source):
+@pytest.mark.parametrize("excluded_stage", ["5. Working client", "0. Paused", "Paused"])
+def test_excluded_client_stale_decision_is_rejected_before_intent_or_write(service, action, status_source, excluded_stage):
     store, sheets = service
     if status_source == "synced":
-        store.data["proposal"]["current_stage"] = "5. Working client"
+        store.data["proposal"]["current_stage"] = excluded_stage
     else:
-        sheets.status = "5. Working client"
+        sheets.status = excluded_stage
     with pytest.raises(review.ReviewConflict, match="outside the sales pipeline"):
         review.decide(WORKSPACE, PROPOSAL, "RG", action, 1, "stale-decision")
     assert not (sheets.calls or store.data["intents"] or store.data["receipts"])
 
 
-def test_working_client_status_flip_between_prepare_and_apply_stops_the_write(service):
+@pytest.mark.parametrize("excluded_stage", ["5. Working client", "0. Paused", "Paused"])
+def test_excluded_client_status_flip_between_prepare_and_apply_stops_the_write(service, excluded_stage):
     store, sheets = service
-    sheets.flip_on_apply = True
+    sheets.flip_on_apply = excluded_stage
     with pytest.raises(review.ReviewConflict, match="outside the sales pipeline"):
         approve()
     assert store.data["intents"][0]["status"] == "conflict"
@@ -712,7 +715,8 @@ def test_working_client_status_flip_between_prepare_and_apply_stops_the_write(se
 
 
 @pytest.mark.parametrize("confirmed", [False, True])
-def test_working_client_approval_recovery_never_writes_or_surfaces_data(service, confirmed):
+@pytest.mark.parametrize("excluded_stage", ["5. Working client", "0. Paused", "Paused"])
+def test_excluded_client_approval_recovery_never_writes_or_surfaces_data(service, confirmed, excluded_stage):
     store, sheets = service
     sheets.uncertain = True
     with pytest.raises(review.ReviewUnavailable):
@@ -720,7 +724,7 @@ def test_working_client_approval_recovery_never_writes_or_surfaces_data(service,
     if not confirmed:
         sheets.last_progress = store.data["proposal"]["snapshot_last_progress"]
         sheets.next_step = store.data["proposal"]["snapshot_next_step"]
-    sheets.status = "5. Working client"
+    sheets.status = excluded_stage
     with pytest.raises(review.ReviewConflict, match="outside the sales pipeline"):
         approve()
     assert len(sheets.calls) == 1
@@ -728,10 +732,11 @@ def test_working_client_approval_recovery_never_writes_or_surfaces_data(service,
     assert bool(store.data["receipts"]) is confirmed
 
 
-def test_completed_approval_retry_cannot_resurface_working_client(service):
+@pytest.mark.parametrize("excluded_stage", ["5. Working client", "0. Paused", "Paused"])
+def test_completed_approval_retry_cannot_resurface_excluded_client(service, excluded_stage):
     _, sheets = service
     approve()
-    sheets.status = "5. Working client"
+    sheets.status = excluded_stage
     with pytest.raises(review.ReviewConflict, match="outside the sales pipeline"):
         approve()
     assert len(sheets.calls) == 1
@@ -896,7 +901,8 @@ def test_unpinned_sheet_target_blocks_new_approvals_before_google_or_intent(serv
     assert not sheets.calls
 
 
-def test_workspace_recovery_exposes_exact_split_payload_and_not_legacy_or_redirected_retry(service, monkeypatch):
+@pytest.mark.parametrize("excluded_stage", ["5. Working client", "0. Paused", "Paused"])
+def test_workspace_recovery_exposes_exact_split_payload_and_not_legacy_or_redirected_retry(service, monkeypatch, excluded_stage):
     store, sheets = service
     action = "Send the checklist before next Friday."
     store.source_record = record(body=action)
@@ -999,7 +1005,7 @@ def test_workspace_recovery_exposes_exact_split_payload_and_not_legacy_or_redire
     assert "retry" not in legacy
     assert "predates column routing" in legacy["error"]
     assert len(view["rows"]) == len(view["activity"]) == 1
-    sheets.status = "5. Working client"
+    sheets.status = excluded_stage
     excluded = review.workspace_view(WorkspaceConnection(), WORKSPACE)
     assert excluded["proposals"] == excluded["rows"] == excluded["activity"] == []
     store.data["proposal"].update(current_stage="4. Pilot", removed_at=NOW)
@@ -1009,10 +1015,14 @@ def test_workspace_recovery_exposes_exact_split_payload_and_not_legacy_or_redire
     sheets.read_company_statuses = lambda: {"pernod ricard": None}
     ambiguous = review.workspace_view(WorkspaceConnection(), WORKSPACE)
     assert ambiguous["proposals"] == ambiguous["rows"] == ambiguous["activity"] == []
+    sheets.read_company_statuses = lambda: {"pernod ricard": sheets.status}
     sheets.status = "4. Pilot"
-    store.data["proposal"]["current_stage"] = "5. Working client"
+    store.data["proposal"].update(current_stage=excluded_stage, removed_at=None)
     excluded = review.workspace_view(WorkspaceConnection(), WORKSPACE)
     assert excluded["proposals"] == excluded["rows"] == excluded["activity"] == []
+    store.data["proposal"]["current_stage"] = "4. Pilot"
+    resumed = review.workspace_view(WorkspaceConnection(), WORKSPACE)
+    assert len(resumed["proposals"]) == len(resumed["rows"]) == len(resumed["activity"]) == 1
 
 
 def test_context_mirror_updates_tracked_value_and_logs_its_change():
@@ -1380,7 +1390,7 @@ def status_service(monkeypatch):
 def test_status_change_writes_the_sheet_then_mirrors_the_stage_with_history(status_service, actor):
     result = review.change_status(WORKSPACE, OPPORTUNITY, actor, "1. Opening", " 0. Paused ")
     assert StatusSheets.calls == [("Diageo", "1. Opening", "0. Paused")]
-    assert result["status"] == "0. Paused" and result["company"] == "Diageo" and result["inSalesPipeline"] is True
+    assert result["status"] == "0. Paused" and result["company"] == "Diageo" and result["inSalesPipeline"] is False
     assert status_service.row["stage"] == "0. Paused" and status_service.row["row_hash"] != "old-hash"
     assert status_service.changes == [("1. Opening", "0. Paused")]
     assert status_service.runs == [f"sheet_review_status:{actor}"] and status_service.committed
@@ -1414,11 +1424,19 @@ def test_status_change_does_not_overwrite_a_mirror_that_a_newer_sync_already_mov
     assert status_service.row["stage"] == "2. In Talks" and not status_service.changes
 
 
-def test_moving_a_deal_to_working_client_reports_that_it_left_the_sales_pipeline(status_service):
-    result = review.change_status(WORKSPACE, OPPORTUNITY, "RG", "1. Opening", "5. Working client")
+@pytest.mark.parametrize("excluded_stage", ["5. Working client", "0. Paused"])
+def test_moving_a_deal_to_an_excluded_status_reports_that_it_left_the_sales_pipeline(status_service, excluded_stage):
+    result = review.change_status(WORKSPACE, OPPORTUNITY, "RG", "1. Opening", excluded_stage)
     assert result["inSalesPipeline"] is False
     assert review.status_options({"a": "4. Pilot", "b": None, "c": " 4. Pilot ", "d": "0. Paused", "e": ""}) == [
         "0. Paused", "4. Pilot"]
+
+
+def test_resuming_a_paused_deal_reports_that_it_reentered_the_sales_pipeline(status_service):
+    status_service.row["stage"] = "0. Paused"
+    result = review.change_status(WORKSPACE, OPPORTUNITY, "RG", "0. Paused", "1. Opening")
+    assert result["inSalesPipeline"] is True and result["mirror_refreshed"] is True
+    assert status_service.row["stage"] == "1. Opening"
 
 
 # ---- H-16: Keep current bullets + add these (next_step_mode="append")

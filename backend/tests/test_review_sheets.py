@@ -127,17 +127,19 @@ def test_retry_after_success_does_not_write_or_rotate_again():
     assert [c[0] for c in transport.calls] == ["GET"]
 
 
-def test_working_client_cannot_write_even_with_unchanged_reviewed_cells():
+@pytest.mark.parametrize("excluded_stage", ["5. Working client", "0. Paused", " Paused "])
+def test_excluded_client_cannot_write_even_with_unchanged_reviewed_cells(excluded_stage):
     api, transport = client()
     assert api.read_company("Campari").status == "4. Pilot"
-    transport.data["sheets"][0]["data"][0]["rowData"][1]["values"][4] = cell("5. Working client")
+    transport.data["sheets"][0]["data"][0]["rowData"][1]["values"][4] = cell(excluded_stage)
     with pytest.raises(SheetWorkingClient):
         approve(api)
     assert [c[0] for c in transport.calls] == ["GET", "GET"]
 
 
-def test_working_client_retry_only_recognizes_already_applied_values():
-    api, transport = client(document(rows=[["Campari", "RG", "Previous next step", "- Approved update", "5. Working client"]]))
+@pytest.mark.parametrize("excluded_stage", ["5. Working client", "0. Paused", " Paused "])
+def test_excluded_client_retry_only_recognizes_already_applied_values(excluded_stage):
+    api, transport = client(document(rows=[["Campari", "RG", "Previous next step", "- Approved update", excluded_stage]]))
     with pytest.raises(SheetWorkingClient):
         approve(api)
     assert approve(api, recovering=True).next_step == "- Approved update"

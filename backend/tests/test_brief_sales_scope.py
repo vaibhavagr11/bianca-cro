@@ -226,7 +226,8 @@ def test_brief_requires_sales_scope_for_stored_actions_and_exact_email_asks(scop
 
 
 @pytest.mark.parametrize("version", ["v1", "v2"])
-def test_brief_excludes_working_clients_after_sheet_status_changes(brief_client, version):
+@pytest.mark.parametrize("excluded_stage, rank", [(" 5.  WORKING CLIENTS ", 5), ("0. Paused", 0), (" PAUSED ", 0)])
+def test_brief_excludes_clients_after_sheet_status_changes(brief_client, version, excluded_stage, rank):
     working = deal("Existing Account") | {"stage": "4. Pilot", "stage_rank": 4}
     pilot = deal("Sales Pilot") | {"stage": "4. Pilot", "stage_rank": 4}
     work_text = "Send the operational delivery report"
@@ -266,7 +267,7 @@ def test_brief_excludes_working_clients_after_sheet_status_changes(brief_client,
     if version == "v1":
         assert "Onboarding review called off" in before["html"]
 
-    working.update(stage=" 5.  WORKING CLIENTS ", stage_rank=5)
+    working.update(stage=excluded_stage, stage_rank=rank)
     changes.insert(0, {"company_id": working["company_id"], "name": working["name"], "owner_code": "RG",
                        "field": "stage", "old_value": "4. Pilot", "new_value": working["stage"],
                        "sync_run_id": "next-sync"})
@@ -274,11 +275,36 @@ def test_brief_excludes_working_clients_after_sheet_status_changes(brief_client,
     after = build()
     output = json.dumps(after)
     for text in (working["name"], work_text, "Delivery check-in", "Rescheduled implementation workshop",
-                 "Onboarding review called off", "Operations agenda", "WORKING CLIENTS", "working-promise"):
+                 "Onboarding review called off", "Operations agenda", excluded_stage, "working-promise"):
         assert text not in output
     for text in (pilot_text, "Pilot scoping call", "Partner discussion"):
         assert text in after["html"] and text in after["text"]
     assert "3. Proposal" in after["html"]
+    # Exclusion preserves the evidence, so returning to an active status restores the account's work.
+    working.update(stage="4. Pilot", stage_rank=4)
+    resumed = build()
+    for text in (working["name"], work_text, "Delivery check-in", "Rescheduled implementation workshop"):
+        assert text in resumed["html"]
+
+
+@pytest.mark.parametrize("excluded_stage", ["5. Working client", "0. Paused", "Paused"])
+def test_waiting_rows_disappear_when_the_account_is_excluded(brief_client, excluded_stage):
+    company = deal("Awaiting Customer")
+    message = email("scope-approval", company["company_id"], "Can you approve the scope?", days=8, outgoing=True)
+    ask = insight("scope-ask", company["company_id"], "Customer to approve the scope", SALES,
+                  type_="next_step", origin=message, owner_side="customer", dated=False)
+    client = brief_client(BriefData([company], [message], [ask], []))
+
+    def build():
+        response = client.post("/brief/build?dry_run=true&version=v2", headers={"X-Ingest-Token": "test-token"})
+        assert response.status_code == 200
+        return response.json()
+
+    before = build()
+    assert [row["deal"] for row in before["payload"]["sections"][0]["waiting"]] == [company["name"]]
+    company.update(stage=excluded_stage, stage_rank=5 if excluded_stage.startswith("5") else 0)
+    after = json.dumps(build())
+    assert company["name"] not in after and message["thread_id"] not in after
 
 
 @pytest.mark.parametrize("verification", ["off", "shadow"])
@@ -634,19 +660,21 @@ def test_every_meeting_tied_to_a_deal_gets_a_prep_line(monkeypatch, brief_client
     assert all(line for linked, line in prep.values() if linked)
 
 
-def test_guest_domain_matching_needs_one_distinctive_company_and_respects_working_clients(brief_client):
+@pytest.mark.parametrize("excluded_stage", ["5. Working client", "0. Paused", "Paused"])
+def test_guest_domain_matching_needs_one_distinctive_company_and_respects_exclusions(brief_client, excluded_stage):
     grupo = {"address": "ana@grupobimbo.com", "name": "Ana", "response": "accepted"}
     koala = {"address": "kim@koalaeco.com", "name": "Kim", "response": "accepted"}
     known = {"address": "pat@kof.example", "name": "Pat", "response": "accepted"}
     deals = [{**deal("Grupo Pelon"), "company_id": "pelon"}, {**deal("FEMSA MX"), "company_id": "femsa"},
-             {**deal("Koala Eco"), "company_id": "koala", "stage": "5. Working client", "stage_rank": 5}]
+             {**deal("Koala Eco"), "company_id": "koala", "stage": excluded_stage,
+              "stage_rank": 0 if "Paused" in excluded_stage else 5}]
     meetings = [_meeting("Bimbo intro", None, [grupo]), _meeting("Koala sync", None, [koala]),
                 _meeting("Whitespace review", None, [known])]
     domains = [{"domain": "kof.example", "company_id": "femsa", "evidence_count": 4, "origin": "learned"}]
     client = brief_client(BriefData(deals, [], [], [], meetings=meetings, domains=domains))
     result = client.post("/brief/build?dry_run=true&version=v2", headers={"X-Ingest-Token": "test-token"}).json()
     found = {m["title"]: m["deal"] for m in result["payload"]["sections"][0]["meetings"]}
-    # "Grupo" alone is too common to pick a deal; a working client's meeting stays out; a learned domain links.
+    # A generic name cannot pick a deal; an excluded client's meeting stays out; a learned domain links.
     assert found == {"Bimbo intro": None, "Whitespace review": "FEMSA MX"}
 
 

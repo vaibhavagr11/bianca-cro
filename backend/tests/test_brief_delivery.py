@@ -96,12 +96,13 @@ def test_stale_verification_cannot_release_an_email(monkeypatch):
     assert "html" not in exc.value.response
 
 
-def test_completed_build_from_old_eligibility_rules_cannot_be_replayed(monkeypatch):
+@pytest.mark.parametrize("old_checker", ["", "brief-send-v3-hub:"])
+def test_completed_build_from_old_eligibility_rules_cannot_be_replayed(monkeypatch, old_checker):
     workspace_id, batch_id, build_id = uuid4(), uuid4(), uuid4()
     synced = receipt("pipeline")
     digest = "unchanged-database-snapshot"
-    old_build = {"sync_batch_id": batch_id, "version": "v2", "dry_run": False, "snapshot": digest,
-                 "response": {"ready_to_send": True, "html": "Working Client details"}}
+    old_build = {"sync_batch_id": batch_id, "version": "v2", "dry_run": False, "snapshot": old_checker + digest,
+                 "response": {"ready_to_send": True, "html": "Excluded client details"}}
     cursor = Cursor([[{"sync_batch_id": batch_id}], {"snapshot": digest}, None, old_build])
     monkeypatch.setattr(brief_delivery.db, "connect", lambda: nullcontext(cursor))
     monkeypatch.setattr(brief_delivery, "_workspace_id", lambda _: workspace_id)
