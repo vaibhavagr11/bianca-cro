@@ -38,10 +38,10 @@ def test_full_projection_keeps_every_eligible_row_and_the_email_priority_order()
              for index in range(9)]
     shown_waits, more = brief_v2.pick_waiting(waits, "RG")
     all_waits, full_more = brief_v2.pick_waiting(waits, "RG", full=True)
-    email = brief_v2.build_section("RG", "Ramiro", "Ramiro", views, items, list(meetings), TODAY, {},
+    email = brief_v2.build_section("RG", "Rafael", "Rafael", views, items, list(meetings), TODAY, {},
                                    waiting=shown_waits, more_waiting=more, cadence=None, resurface=1,
                                    resurfaced_recently=frozenset({"Quiet 0"}))
-    full = brief_v2.build_section("RG", "Ramiro", "Ramiro", views, items, list(meetings), TODAY, {},
+    full = brief_v2.build_section("RG", "Rafael", "Rafael", views, items, list(meetings), TODAY, {},
                                   waiting=all_waits, cadence=None, full=True, resurface=1,
                                   resurfaced_recently=frozenset({"Quiet 0"}))
     brief_v2.cap_tables(email)
@@ -74,7 +74,7 @@ def test_full_projection_keeps_every_eligible_row_and_the_email_priority_order()
 
 
 def test_full_section_lists_every_status_name_and_sheet_date():
-    section = brief_v2.build_section("RG", "Ramiro", "Ramiro", {}, [], [], TODAY, {}, full=True)
+    section = brief_v2.build_section("RG", "Rafael", "Rafael", {}, [], [], TODAY, {}, full=True)
     section.unclear = [brief_v2.DealView(f"Confirm {index}", "3. Proposal", 3, "RG", TODAY - timedelta(days=22))
                        for index in range(5)]
     section.sheet_stale = [(f"Stale {index}", TODAY - timedelta(days=30)) for index in range(5)]
@@ -97,8 +97,8 @@ def test_one_verification_call_checks_both_projections_and_keeps_their_notes_ind
         )
         for index in range(8)
     }
-    email = brief_v2.build_section("RG", "Ramiro", "Ramiro", views, [], [], TODAY, {})
-    full = brief_v2.build_section("RG", "Ramiro", "Ramiro", views, [], [], TODAY, {}, full=True)
+    email = brief_v2.build_section("RG", "Rafael", "Rafael", views, [], [], TODAY, {})
+    full = brief_v2.build_section("RG", "Rafael", "Rafael", views, [], [], TODAY, {}, full=True)
     all_ndl = [brief_v2.TodayRow("Deal 0", "4. Pilot", "Due now", f"NDL action {index}", "today", "NDL", None,
                                  done=f"insight:ndl-{index}") for index in range(4)]
     email_ndl, full_ndl = deepcopy(all_ndl[:3]), deepcopy(all_ndl)

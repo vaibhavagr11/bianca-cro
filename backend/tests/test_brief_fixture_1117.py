@@ -33,8 +33,8 @@ def fixture() -> BriefData:
     # Findings 11, 5 and 12: prep on every meeting, the guest's domain ties a meeting to its deal, and a meeting
     # called off after the calendar fetch is not listed.
     deals.append({**deal("Freestyle Snacks"), "company_id": "freestyle"})
-    ally = {"address": "ally@freestylesnacking.com", "name": "Ally Park", "response": "accepted"}
-    meetings.append(_meeting("30 Minute Call (Ramiro Godfrid)", None, [ally], hours=2))
+    ally = {"address": "ally@freestylesnacks.example", "name": "Ally Lee", "response": "accepted"}
+    meetings.append(_meeting("30 Minute Call (Rafael Gómez)", None, [ally], hours=2))
     meetings.append(_meeting("Proposal walkthrough", "Cerveza Norte",
                              [{"address": "lu@cerveza norte.example", "name": "Lu Vega", "response": "accepted"}], hours=4))
     called_off = _meeting("Called-off demo", "Cerveza Norte", hours=5)
@@ -143,9 +143,9 @@ def test_fixture_brief_reads_right_section_by_section(brief):
 
     # Meetings: every meeting has prep, the guest's domain found the deal, the called-off one is gone.
     prep = {m["title"]: (m["deal"], m["prep"]) for m in founder["meetings"]}
-    assert prep["30 Minute Call (Ramiro Godfrid)"] == (
-        "Freestyle Snacks", "With Ally Park (accepted). No open item on record - last contact Nov 3. "
-                            "(deal matched by guest domain freestylesnacking.com)")
+    assert prep["30 Minute Call (Rafael Gómez)"] == (
+        "Freestyle Snacks", "With Ally Lee (accepted). No open item on record - last contact Nov 3. "
+                            "(deal matched by guest domain freestylesnacks.example)")
     assert prep["Proposal walkthrough"] == (
         "Cerveza Norte", "With Lu Vega (accepted). Next step noted: Send the three-region proposal.")
     assert "Called-off demo" not in page and all(line for _, line in prep.values())

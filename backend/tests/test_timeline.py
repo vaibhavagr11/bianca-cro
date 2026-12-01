@@ -19,7 +19,7 @@ def rec(id, source, when, subject, thread=None, meta=None, participants=None, re
 RECORDS = [
     rec("m1", "gmail", "2026-10-01T10:00", "Pricing", thread="t1",
         participants={"from": [{"address": "jane@acme.com", "name": "Jane"}],
-                      "to": [{"address": "ramiro.godfrid@bianca-ai.com"}]}),
+                      "to": [{"address": "rafael.gomez@bianca-ai.com"}]}),
     rec("m2", "gmail", "2026-10-03T10:00", "Re: Pricing", thread="t1", reason="latest"),
     rec("n1", "notes", "2026-10-05T00:00", "Acme <> Bianca", meta={"doc_id": "DOC", "date_inferred": True}),
     rec("c1", "calendar", "2026-10-25T15:00", "Acme weekly", meta={"status": "confirmed"}),

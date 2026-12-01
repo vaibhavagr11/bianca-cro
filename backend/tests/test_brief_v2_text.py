@@ -25,7 +25,7 @@ def test_v2_prepares_every_table_from_full_source_and_renders_the_same_wording()
     assert len(exact_limit) == TABLE_TEXT_LIMIT
     quick = brief_v2.TodayRow("Quick", stage, "Reply needed", short, "received 1d ago", "NC", None)
     boundary = brief_v2.TodayRow("Boundary", stage, "Due now", exact_limit, "due today", "NC", None)
-    ndl = brief_v2.TodayRow("Urgent NDL", stage, "Due now", "Nico de León owes Ana the scorecard today." + detail,
+    ndl = brief_v2.TodayRow("Urgent NDL", stage, "Due now", "Nadia de Luna owes Ana the scorecard today." + detail,
                             "due today", "NDL", None, "n", done="insight:n")
     note = brief_v2.Note("Legal is still reviewing the NDA, so Bianca cannot share the files." + detail, verified=True)
     move = brief_v2.Move("We owe", "Bianca owes Pablo the revised NDA on Monday." + detail, "due Monday", None,
@@ -40,7 +40,7 @@ def test_v2_prepares_every_table_from_full_source_and_renders_the_same_wording()
     change = brief_v2.ChangeRow("Changed", 4, "The buyer tentatively agreed to review pricing next week." + detail,
                                 "Notes", None, event=today)
     section = brief_v2.Section(
-        code="NC", name="Nico Casaux", short="Nico", today=[due, quick, boundary],
+        code="NC", name="Nora Castro", short="Nico", today=[due, quick, boundary],
         highlights=[(brief_v2.DealView("Pilot", stage, 4, "NC"), move, note)], also_active=[],
         meetings=[(meeting, prep)],
         followups=[customer], followup_deals=[], more_followups=0, unclear=[], dormant=0, backlog=brief_v2.Backlog(),
@@ -49,7 +49,7 @@ def test_v2_prepares_every_table_from_full_source_and_renders_the_same_wording()
     sections, ndl_rows, changes = [section], [ndl], [change]
     sources = {
         due.text: "Bianca owes Inés the SKU list on Friday.",
-        ndl.text: "Nico de León owes Ana the scorecard today.",
+        ndl.text: "Nadia de Luna owes Ana the scorecard today.",
         note.text: "NDA review is still blocking Bianca from sharing files.",
         move.text: "Send Pablo the revised NDA by Monday.",
         customer.text: "The customer asked Bianca to demonstrate exports.",

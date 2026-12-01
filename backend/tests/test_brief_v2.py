@@ -19,9 +19,9 @@ from app.brief_v2 import (
 from app.main import app
 
 TODAY = date(2026, 10, 28)
-TEAM = {norm("Ramiro Godfrid"): "RG", norm("Nicolás Casaux"): "NC", norm("Nicolás de León"): "NDL"}
+TEAM = {norm("Rafael Gómez"): "RG", norm("Nora Castro"): "NC", norm("Nadia de Luna"): "NDL"}
 FOUNDERS = {"RG", "NC"}
-DISPLAY = {"RG": "Ramiro", "NC": "Nico", "NDL": "Nico DL"}
+DISPLAY = {"RG": "Rafael", "NC": "Nico", "NDL": "Nico DL"}
 STAGES = {0: "0. Paused", 1: "1. Opening", 2: "2. In Talks", 3: "3. Proposal", 4: "4. Pilot", 5: "5. Working client"}
 
 
@@ -202,19 +202,19 @@ def test_backlog_is_summarized_with_rare_exceptions_and_all_items_preserved():
 # ---- ownership (kept from the first v2 draft)
 
 def test_named_founder_beats_deal_owner_and_non_founders_are_delegated():
-    assert resolve_owner("NICOLAS CASAUX", "RG", TEAM, FOUNDERS, DISPLAY) == ("NC", "named", None)
-    assert resolve_owner("Ronald Roland", "NC", TEAM, FOUNDERS, DISPLAY) == ("NC", "delegated", "Ronald Roland")
-    assert resolve_owner("Nicolás de León", "RG", TEAM, FOUNDERS, DISPLAY) == ("RG", "delegated", "Nico DL")
+    assert resolve_owner("NORA CASTRO", "RG", TEAM, FOUNDERS, DISPLAY) == ("NC", "named", None)
+    assert resolve_owner("Rob Rivers", "NC", TEAM, FOUNDERS, DISPLAY) == ("NC", "delegated", "Rob Rivers")
+    assert resolve_owner("Nadia de Luna", "RG", TEAM, FOUNDERS, DISPLAY) == ("RG", "delegated", "Nico DL")
     assert resolve_owner(None, "RG", TEAM, FOUNDERS, DISPLAY) == ("RG", "deal_owner", None)
 
 
 def test_delegated_never_today_and_other_founders_deal_not_duplicated():
     v = [view("Alicorp", 2), view("Pernod", 3, owner="RG", recommendation=Note("Confirm NDA", verified=True))]
-    s = section("NC", v, [item("Alicorp", "Ron meets Stibo", due=TODAY, owner_name="Ronald Roland", id="r"),
-                          item("Pernod", "Send deck", due=TODAY + timedelta(days=5), owner_name="Nicolás Casaux",
+    s = section("NC", v, [item("Alicorp", "Rob meets Stibo", due=TODAY, owner_name="Rob Rivers", id="r"),
+                          item("Pernod", "Send deck", due=TODAY + timedelta(days=5), owner_name="Nora Castro",
                                deal_owner="RG", id="d")])
     assert s.today == [] and s.backlog.delegated == 1
-    assert all(v.deal != "Pernod" for v, _, _ in s.highlights)              # Ramiro's deal stays in Ramiro's section
+    assert all(v.deal != "Pernod" for v, _, _ in s.highlights)              # Rafael's deal stays in Rafael's section
     assert {i["id"] for i in to_payload([s], [], [])["sections"][0]["all_items"]} == {"r", "d"}
 
 
@@ -232,7 +232,7 @@ def test_recent_activity_and_summary_do_not_create_a_status_action(full):
     actual = item("Actual work", "Send the pilot agreement", due=TODAY + timedelta(days=4), deal_owner="RG")
     views = {v.deal: v for v in [*idle, view(actual.deal, 3, owner="RG")]}
 
-    s = build_section("RG", "Ramiro", "Ramiro", views, [actual], [], TODAY, DISPLAY, full=full)
+    s = build_section("RG", "Rafael", "Rafael", views, [actual], [], TODAY, DISPLAY, full=full)
 
     assert [(v.deal, move.item_id) for v, move, _ in s.highlights] == [(actual.deal, actual.id)]
     assert s.also_active == []
@@ -391,9 +391,9 @@ def test_changes_show_up_to_seven_rows_prospects_first_and_customer_replies_befo
 
 
 def test_subject_and_meetings():
-    m = Meeting(datetime(2026, 10, 28, 15, tzinfo=timezone.utc), "Gus <> Ramiro", "Campari", "4. Pilot", ["RG"])
-    s = build_section("RG", "Ramiro", "Ramiro", {}, [], [(m, "Lock handover date")], TODAY, DISPLAY)
-    assert subject([s], TODAY) == "Bianca pipeline · Wed, Oct 28 · Ramiro 0 today, 0 deals"
+    m = Meeting(datetime(2026, 10, 28, 15, tzinfo=timezone.utc), "Gus <> Rafael", "Campari", "4. Pilot", ["RG"])
+    s = build_section("RG", "Rafael", "Rafael", {}, [], [(m, "Lock handover date")], TODAY, DISPLAY)
+    assert subject([s], TODAY) == "Bianca pipeline · Wed, Oct 28 · Rafael 0 today, 0 deals"
     assert "Lock handover date" in render([s], [], [], TODAY, 0, "c", False)
 
 
@@ -468,8 +468,8 @@ def test_new_changes_rank_before_late_ones():
 
 # ---- deterministic deal selection (round 3)
 
-def ramiro_oct28():
-    """Ramiro's eligible deals as of Oct 28, reduced to the signals the selection uses."""
+def rg_oct28():
+    """Rafael's eligible deals as of Oct 28, reduced to the signals the selection uses."""
     vb = Note("The pilot pricing terms need the budget owner's approval", verified=True,
               evidence=frozenset({"terms"}))
     rec = Note("Send the revised pilot terms for approval", verified=True, evidence=frozenset({"terms"}))
@@ -491,7 +491,7 @@ def ramiro_oct28():
 
 
 def test_in_talks_deals_get_considered_and_two_are_shown():
-    views, items = ramiro_oct28()
+    views, items = rg_oct28()
     views += [view(f"Pilot {n}", 4, owner="RG", developments=1,
                    recommendation=Note("Send draft terms", verified=True)) for n in range(2)]
     s = section("RG", views, items)
@@ -523,7 +523,7 @@ def test_in_talks_without_evidence_is_not_forced_in():
 
 def test_selection_is_stable_for_identical_inputs():
     import random
-    views, items = ramiro_oct28()
+    views, items = rg_oct28()
     first = section("RG", views, items)
     for seed in range(5):
         v2, i2 = views[:], items[:]
@@ -538,7 +538,7 @@ def test_selection_is_stable_for_identical_inputs():
 # ---- round 4: semantic correctness
 
 def test_femsa_completed_zha_adjustment_is_progress_not_a_commitment():
-    # Ramiro's own email: "Con eso, los 12 clientes ... ya no deberían salir con ZHA". The current profile cites it
+    # Rafael's own email: "Con eso, los 12 clientes ... ya no deberían salir con ZHA". The current profile cites it
     # only under "Validate the ZHA assignment fix" owned by FEMSA, so our part is done.
     quote = "Con eso, los 12 clientes que marcaron como RUTA ZHA = NO ya no deberían salir con ZHA."
     assert item_kind("commitment", None, "bianca", quote, profile_side="customer") == "progress"
@@ -547,7 +547,7 @@ def test_femsa_completed_zha_adjustment_is_progress_not_a_commitment():
     assert item_kind("commitment", None, "notes", "Mandamos el deck", profile_side=None) == "owed"   # no profile to ask
     assert item_kind("commitment", date(2026, 10, 30), "bianca", quote, profile_side="customer") == "owed"  # deadline
     _, text = describe_change("commitment", "bianca", "progress", False, "gmail",
-                              "Ramiro adjusted the ZHA assignment logic so the 12 clients no longer get ZHA.", "Re: AJUSTES ZHA",
+                              "Rafael adjusted the ZHA assignment logic so the 12 clients no longer get ZHA.", "Re: AJUSTES ZHA",
                               date(2026, 10, 26))
     assert text.startswith("Progress made:") and "commitment" not in text.lower()
 
@@ -609,7 +609,7 @@ def test_reply_needed_uses_the_extracted_request_without_duplicating_it_as_a_mov
 
 
 def test_semantic_fixes_do_not_change_deal_selection():
-    views, items = ramiro_oct28()
+    views, items = rg_oct28()
     before = [v.deal for v, _, _ in section("RG", views, items).highlights]
     for v in views:                                                         # moves change, selection must not
         v.recommendations = [Note("unrelated", verified=True, evidence=frozenset({"X"}))]
@@ -767,7 +767,7 @@ INTERNAL = {"bianca-ai.com"}
 
 
 @pytest.mark.parametrize("senders,subject", [
-    (["juan@andina.cl"], "Respuesta automática: Bianca"),          # Andina Chile, Nov 4 "Reply needed"
+    (["juan@bottler.example"], "Respuesta automática: Bianca"),          # Andina Chile, Nov 4 "Reply needed"
     (["ana@campari.com"], "Automatic reply: [EXTERNAL] Re: Pilot"),  # Campari, Nov 4 "Reply needed"
     (["x@pernod-ricard.com"], "Out of Office Re: Bianca"),
     (["gemini-notes@google.com"], "Notes: “Menús PRA” Oct 29, 2026"),  # Pernod, Nov 4: internal meeting notes
@@ -779,17 +779,17 @@ def test_auto_replies_and_bots_are_not_people(senders, subject):
 
 
 @pytest.mark.parametrize("senders,subject", [
-    (["juan@andina.cl"], "Fwd: Out of Office: Business review"),   # a person forwarded it
-    (["juan@andina.cl"], "Re: Automatic replenishment pilot"),
-    (["support@vtinfo.zendesk.com"], "Re: VIP data access"),
+    (["juan@bottler.example"], "Fwd: Out of Office: Business review"),   # a person forwarded it
+    (["juan@bottler.example"], "Re: Automatic replenishment pilot"),
+    (["support@datavendor.zendesk.com"], "Re: VIP data access"),
 ])
 def test_people_are_not_automated(senders, subject):
     assert not is_automated(senders, subject)
 
 
-def msg(days_ago, frm, to=("juan@andina.cl",), automated=False, name="Juan Pérez"):
+def msg(days_ago, frm, to=("juan@bottler.example",), automated=False, name="Juan Pérez"):
     return {"at": NOV4 - timedelta(days=days_ago), "from": [frm], "automated": automated,
-            "to": [{"address": a, "name": name if "andina" in a else ""} for a in to], "cc": [],
+            "to": [{"address": a, "name": name if "bottler" in a else ""} for a in to], "cc": [],
             "external_id": f"m-{days_ago}", "content_hash": f"hash-{days_ago}"}
 
 
@@ -809,24 +809,24 @@ def expect_reply(latest, evidence=None, **overrides):
 
 
 def test_waiting_counts_our_unanswered_emails_and_sees_through_an_out_of_office():
-    ask = msg(20, "ramiro@bianca-ai.com")
-    nudge = expect_reply(msg(9, "ramiro@bianca-ai.com"), evidence=ask)
-    thread = [msg(40, "juan@andina.cl", to=("ramiro@bianca-ai.com",)), ask, nudge,
-              msg(8.9, "juan@andina.cl", to=("ramiro@bianca-ai.com",), automated=True)]
+    ask = msg(20, "rafael@bianca-ai.com")
+    nudge = expect_reply(msg(9, "rafael@bianca-ai.com"), evidence=ask)
+    thread = [msg(40, "juan@bottler.example", to=("rafael@bianca-ai.com",)), ask, nudge,
+              msg(8.9, "juan@bottler.example", to=("rafael@bianca-ai.com",), automated=True)]
     w = waiting_on_them(thread, INTERNAL, NOV4)
     assert (w["to"], w["days"], w["nudges"], w["replied_before"], w["auto_reply"]) == ("Juan Pérez", 9, 2, True, True)
 
 
 def test_no_wait_when_they_answered_last_or_latest_email_is_internal_only():
-    ask = expect_reply(msg(10, "ramiro@bianca-ai.com"))
-    assert waiting_on_them([ask, msg(5, "juan@andina.cl")], INTERNAL, NOV4) is None
-    internal = expect_reply(msg(10, "ramiro@bianca-ai.com", to=("nico@bianca-ai.com",)))
+    ask = expect_reply(msg(10, "rafael@bianca-ai.com"))
+    assert waiting_on_them([ask, msg(5, "juan@bottler.example")], INTERNAL, NOV4) is None
+    internal = expect_reply(msg(10, "rafael@bianca-ai.com", to=("nora@bianca-ai.com",)))
     assert waiting_on_them([internal], INTERNAL, NOV4) is None
 
 
 @pytest.mark.parametrize("days,eligible", [(6, False), (7, True), (60, True), (61, False)])
 def test_waiting_age_is_seven_through_sixty_days(days, eligible):
-    waiting = waiting_on_them([expect_reply(msg(days, "ramiro@bianca-ai.com"))], INTERNAL, NOV4)
+    waiting = waiting_on_them([expect_reply(msg(days, "rafael@bianca-ai.com"))], INTERNAL, NOV4)
     assert (waiting is not None) is eligible
 
 
@@ -839,12 +839,12 @@ def test_waiting_age_is_seven_through_sixty_days(days, eligible):
     {"evidence_content_hash": "old-evidence-body"},
 ])
 def test_waiting_requires_current_expected_reply_with_current_evidence(overrides):
-    outbound = expect_reply(msg(10, "ramiro@bianca-ai.com"), **overrides)
+    outbound = expect_reply(msg(10, "rafael@bianca-ai.com"), **overrides)
     assert waiting_on_them([outbound], INTERNAL, NOV4) is None
 
 
 def test_waiting_omits_outbound_with_no_reply_expectation():
-    assert waiting_on_them([msg(10, "ramiro@bianca-ai.com")], INTERNAL, NOV4) is None
+    assert waiting_on_them([msg(10, "rafael@bianca-ai.com")], INTERNAL, NOV4) is None
 
 
 def wait(deal, days, owner="RG", rank=2, **kw):
@@ -879,7 +879,7 @@ def test_waiting_proposal_leaves_its_highlight_slot_for_another_deal(has_evidenc
     evidence = frozenset({proposal.id}) if has_evidence else frozenset()
     waiting = wait(proposal.deal, 9, rank=4, sent=sent, action=action, evidence=evidence)
     proposal.link = waiting.link
-    brief = build_section("RG", "Ramiro", "Ramiro", {v.deal: v for v in views}, [proposal, *actual_moves], [], TODAY, DISPLAY,
+    brief = build_section("RG", "Rafael", "Rafael", {v.deal: v for v in views}, [proposal, *actual_moves], [], TODAY, DISPLAY,
                           waiting=[waiting])
 
     assert brief.waiting == [waiting]
@@ -899,7 +899,7 @@ def test_deal_with_waiting_proposal_can_show_a_separate_commitment_on_the_same_t
     proposal.link = promise.link = waiting.link
     v = view(waiting.deal, 2, owner="RG", last=sent)
 
-    brief = build_section("RG", "Ramiro", "Ramiro", {v.deal: v}, [proposal, promise], [], TODAY, DISPLAY,
+    brief = build_section("RG", "Rafael", "Rafael", {v.deal: v}, [proposal, promise], [], TODAY, DISPLAY,
                           waiting=[waiting])
 
     assert brief.waiting == [waiting]
@@ -917,7 +917,7 @@ def test_capped_wait_prevents_a_duplicate_followup_or_highlight():
     recommendation = Note("Check the pilot approval date again", verified=True, evidence=waiting.evidence)
     v = view(proposal.deal, 2, owner="RG", last=sent, recommendation=recommendation)
 
-    brief = build_section("RG", "Ramiro", "Ramiro", {v.deal: v}, [proposal], [], TODAY, DISPLAY,
+    brief = build_section("RG", "Rafael", "Rafael", {v.deal: v}, [proposal], [], TODAY, DISPLAY,
                           waiting_candidates=[waiting])
 
     assert not brief.waiting and not brief.highlights and not brief.followups
@@ -929,7 +929,7 @@ def test_same_wording_can_refer_to_two_actions_with_separate_evidence():
     v = view("Andina Chile", 2, owner="RG", recommendation=recommendation, recommendations=[recommendation])
     waiting = wait(v.deal, 9, action=action, evidence=frozenset({"customer-copy"}))
 
-    brief = build_section("RG", "Ramiro", "Ramiro", {v.deal: v}, [], [], TODAY, DISPLAY, waiting=[waiting])
+    brief = build_section("RG", "Rafael", "Rafael", {v.deal: v}, [], [], TODAY, DISPLAY, waiting=[waiting])
 
     assert brief.waiting == [waiting]
     assert [move.done for _, move, _ in brief.highlights] == ["rec:signed-copy"]
@@ -950,7 +950,7 @@ from app.brief_v2 import helpdesk_host, reply_origin  # noqa: E402
 
 
 @pytest.mark.parametrize("senders,subject", [
-    (["support@vtinfo.zendesk.com"], "[VIP Help Center] Request #48213: Delta store file"),
+    (["support@datavendor.zendesk.com"], "[VIP Help Center] Request #48213: Delta store file"),
     (["agent@vendor.com"], "Re: [Acme Help Center] Request #48213 has been updated"),
     (["helpdesk@vendor.com"], "Ticket #9917 updated: data refresh"),
     (["soporte@proveedor.com.ar"], "[Mesa de Ayuda] Solicitud N° 4410"),
@@ -961,12 +961,12 @@ def test_help_desk_ticket_notices_are_not_people(senders, subject):
 
 @pytest.mark.parametrize("subject", ["Re: Request for pricing", "Pilot support plan", "Business case 2 for the pilot"])
 def test_ordinary_subjects_are_not_ticket_notices(subject):
-    assert not is_automated(["juan@andina.cl"], subject)
+    assert not is_automated(["juan@bottler.example"], subject)
 
 
 @pytest.mark.parametrize("senders,subject", [
-    (["compras@molinos.com.ar"], "Solicitud N° 4521 - alta de proveedor Bianca"),      # a buyer's procurement request
-    (["ramiro@bianca-ai.com"], "Re: Purchase request #7731 - Bianca pilot"),           # our own reply in that thread
+    (["compras@molino.example"], "Solicitud N° 4521 - alta de proveedor Bianca"),      # a buyer's procurement request
+    (["rafael@bianca-ai.com"], "Re: Purchase request #7731 - Bianca pilot"),           # our own reply in that thread
     (["ana@delta.com"], "Fwd: ticket #88 from our IT team, can you look?"),
     ([], "Request #123"),
 ])
@@ -979,7 +979,7 @@ def test_a_ticket_number_alone_does_not_make_a_persons_email_a_system_notice(sen
     (["support@datavendor.com"], "Request #48213 updated"),
     (["tickets+4410@proveedor.com.ar"], "Solicitud n° 4410 actualizada"),
     (["agent@acme.zendesk.com"], "Ticket #17 solved"),
-    (["juan@andina.cl"], "Re: [Andina Service Desk] acceso al portal"),
+    (["juan@bottler.example"], "Re: [Andina Service Desk] acceso al portal"),
 ])
 def test_a_ticket_number_from_a_support_mailbox_or_a_desk_label_is_a_system_notice(senders, subject):
     assert is_automated(senders, subject)
@@ -990,9 +990,9 @@ def test_customer_replied_is_only_said_for_the_customers_own_senders():
     assert reply_origin(["ana@delta.com"], own, set()) is None
     assert reply_origin(["ana@gmail.com"], own, {"ana@gmail.com"}) is None           # a known contact on free mail
     assert reply_origin(["ana@newdeal.com"], None, set()) is None                    # nothing learned yet: no claim
-    assert reply_origin(["agent@vtinfo.com"], own, set()) == "vtinfo.com"            # the data vendor copied in
-    assert reply_origin(["support@vtinfo.zendesk.com"], None, set()) == "vtinfo.zendesk.com"
-    assert helpdesk_host("support@vtinfo.zendesk.com") and not helpdesk_host("ana@delta.com")
+    assert reply_origin(["agent@datavendor.com"], own, set()) == "datavendor.com"            # the data vendor copied in
+    assert reply_origin(["support@datavendor.zendesk.com"], None, set()) == "datavendor.zendesk.com"
+    assert helpdesk_host("support@datavendor.zendesk.com") and not helpdesk_host("ana@delta.com")
 
 
 # ---- B-10 / B-11 (11/12 founder session): time-based nudges, weekly at most, and Paused after five emails
@@ -1037,7 +1037,7 @@ def test_vague_follow_up_is_replaced_by_one_time_based_nudge_per_deal():
     vague = [item("Andina", "Keep following up with the buyer", id="a", kind="next_step", deal_owner="RG"),
              item("Andina", "Check in with Juan on the store data", id="b", kind="next_step", deal_owner="RG")]
     v = view("Andina", 2, owner="RG", last_outbound=TODAY - timedelta(days=36), unanswered_emails=2)
-    s = build_section("RG", "RG", "Ramiro", {"Andina": v}, vague, [], TODAY, DISPLAY)
+    s = build_section("RG", "RG", "Rafael", {"Andina": v}, vague, [], TODAY, DISPLAY)
     assert s.highlights == []
     [move] = s.followups                                        # one row for the deal, not one per vague item
     assert move.text == "Andina: 5 weeks since your last email - follow up this week."
@@ -1045,17 +1045,17 @@ def test_vague_follow_up_is_replaced_by_one_time_based_nudge_per_deal():
     assert "Keep following up" not in render([s], [], [], TODAY, 1, "c", False)
 
     told = Cadence(7, 5, frozenset({TODAY - timedelta(days=1)}))   # yesterday's brief already carried this week's nudge
-    quiet = build_section("RG", "RG", "Ramiro", {"Andina": v}, vague, [], TODAY, DISPLAY, cadence=told)
+    quiet = build_section("RG", "RG", "Rafael", {"Andina": v}, vague, [], TODAY, DISPLAY, cadence=told)
     assert quiet.followups == [] and quiet.highlights == []        # and no generic "Confirm status" row instead
 
     v.unanswered_emails = 5                                        # on the weekly day, Paused replaces the nudge
-    paused = build_section("RG", "RG", "Ramiro", {"Andina": v}, vague, [], TODAY, DISPLAY)
+    paused = build_section("RG", "RG", "Rafael", {"Andina": v}, vague, [], TODAY, DISPLAY)
     assert [m.text for m in paused.followups] == ["Andina: 5 emails with no reply - consider moving to Paused."]
-    again = build_section("RG", "RG", "Ramiro", {"Andina": v}, vague, [], TODAY, DISPLAY, cadence=told)
+    again = build_section("RG", "RG", "Rafael", {"Andina": v}, vague, [], TODAY, DISPLAY, cadence=told)
     assert again.followups == []                                   # already shown this week: not repeated daily
 
     v.unanswered_emails, v.last_reply = 0, TODAY - timedelta(days=3)     # they wrote last: nothing to nudge
-    assert build_section("RG", "RG", "Ramiro", {"Andina": v}, vague, [], TODAY, DISPLAY).followups == []
+    assert build_section("RG", "RG", "Rafael", {"Andina": v}, vague, [], TODAY, DISPLAY).followups == []
 
 
 def test_proposal_reminder_says_how_long_ago_and_keeps_what_was_proposed():
@@ -1075,7 +1075,7 @@ def test_waiting_statement_or_no_reply_blocker_is_never_a_deal_to_move():
     real = item("Andina", "Send the revised pricing sheet", id="p", kind="next_step", deal_owner="RG")
     no_reply = Note("Juan has not replied to the pilot proposal", verified=True, source="Email · Oct 20")
     andina = view("Andina", 2, owner="RG", blocker=no_reply, last_outbound=TODAY - timedelta(days=3))
-    s = build_section("RG", "RG", "Ramiro", {"Campari": stuck, "Andina": andina}, [wait_step, real], [], TODAY, DISPLAY)
+    s = build_section("RG", "RG", "Rafael", {"Campari": stuck, "Andina": andina}, [wait_step, real], [], TODAY, DISPLAY)
     # Campari has nothing for Bianca to do: no row, only the time-based reminder. Andina keeps its real move,
     # and its "has not replied" blocker is not shown as the situation or turned into "Clarify next action".
     assert [(v.deal, m.text, sit) for v, m, sit in s.highlights] == [("Andina", "Send the revised pricing sheet", None)]

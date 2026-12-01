@@ -33,7 +33,7 @@ def test_sheet_review_migrations_are_opt_in(monkeypatch, tmp_path, sheet_review)
 
 
 @pytest.mark.parametrize("hub_auth", [False, True])
-def test_gibb_migration_is_opt_in_preserves_022_and_defers_021(monkeypatch, tmp_path, hub_auth):
+def test_ga_migration_is_opt_in_preserves_022_and_defers_021(monkeypatch, tmp_path, hub_auth):
     versions = ["021_review_priority_selection", "022_hub_google_auth", "023_hub_gibb_reviewer"]
     for version in versions:
         (tmp_path / f"{version}.sql").write_text("select 1")

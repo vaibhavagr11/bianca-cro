@@ -69,10 +69,10 @@ test('Approval does not mutate its input workspace', () => {
 
 test('Manual edits accept common bullet markers, preserve wording, and write one dash per line', () => {
   const before = core.initial();
-  const edited = core.parseBullets('  • Confirm the pilot scope.\r\n\r\n* Send the checklist.\n1. Book the kickoff.\n2) Include Tomás and Elaine.  ');
-  assert.deepEqual(json(edited), ['Confirm the pilot scope.', 'Send the checklist.', 'Book the kickoff.', 'Include Tomás and Elaine.']);
+  const edited = core.parseBullets('  • Confirm the pilot scope.\r\n\r\n* Send the checklist.\n1. Book the kickoff.\n2) Include Tom and Ellen.  ');
+  assert.deepEqual(json(edited), ['Confirm the pilot scope.', 'Send the checklist.', 'Book the kickoff.', 'Include Tom and Ellen.']);
   const after = approve(before, 'pernod-ricard', edited, at);
-  assert.equal(rowFor(after, 'pernod-ricard').nextStep, '- Confirm the pilot scope.\n- Send the checklist.\n- Book the kickoff.\n- Include Tomás and Elaine.');
+  assert.equal(rowFor(after, 'pernod-ricard').nextStep, '- Confirm the pilot scope.\n- Send the checklist.\n- Book the kickoff.\n- Include Tom and Ellen.');
   assert.equal(proposalFor(after, 'pernod-ricard').edited, true);
   assert.equal(after.activity[0].edited, true);
 });

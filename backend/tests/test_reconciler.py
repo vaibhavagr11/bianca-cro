@@ -48,7 +48,7 @@ def test_render_lists_items_and_later_records():
 
 
 def test_brief_shows_hidden_count():
-    sections = [{"name": "Nico Casaux", "short": "Nico", "today": [], "week": [], "meetings": [], "hidden": 3}]
+    sections = [{"name": "Nora Castro", "short": "Nico", "today": [], "week": [], "meetings": [], "hidden": 3}]
     assert "3 items hidden: later emails/notes suggest they were done." in render(sections, [], [], date(2026, 10, 21), 28)
 
 

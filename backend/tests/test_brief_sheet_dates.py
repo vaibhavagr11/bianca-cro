@@ -62,7 +62,7 @@ def test_dated_sheet_step_is_due_on_its_date_and_overdue_after_it(monkeypatch, b
 
 
 def test_a_date_months_out_brings_the_deal_back_on_that_date(monkeypatch, brief_client):
-    """Ramiro's 11/12 question: "if I set a date three months out, will it come back then?" - yes."""
+    """Rafael's 11/12 question: "if I set a date three months out, will it come back then?" - yes."""
     client = brief_client(BriefData([sheet_deal("Months Out", "- Revisit after planning (complete by Feb 17, 2027)")],
                                     [], [], []))
     assert today_rows(build(client)) == []
@@ -77,7 +77,7 @@ def test_a_date_months_out_brings_the_deal_back_on_that_date(monkeypatch, brief_
 def test_sheet_step_and_its_extracted_item_are_one_row_never_two(monkeypatch, brief_client, verification):
     monkeypatch.setattr(brief_api, "create_gate", lambda *_: PassingGate())
     step = "Send the pilot terms"
-    deals = [sheet_deal("Pilot Co", f"- We owe: {step}. (owner: Ramiro Godfrid) (complete by Nov 5, 2026)")]
+    deals = [sheet_deal("Pilot Co", f"- We owe: {step}. (owner: Rafael Gómez) (complete by Nov 5, 2026)")]
     insights = [insight("terms", "Pilot Co", f"{step}.", SALES)]            # extracted promise, also due today
     result = build(brief_client(BriefData(deals, [], insights, [])), verification)
     [row] = result["payload"]["sections"][0]["today"]

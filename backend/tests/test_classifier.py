@@ -68,10 +68,10 @@ def test_render_thread_orders_oldest_first():
 def test_system_prompt_lists_companies_and_team():
     prompt = build_system_prompt(
         [{"name": "Acme Foods", "country": "ARG", "stage": "2. In Talks", "owner_code": "NC", "contacts_text": "Jane (COO)"}],
-        [{"full_name": "Ramiro Godfrid", "email": "ramiro.godfrid@bianca-ai.com", "owner_code": "RG"}],
+        [{"full_name": "Rafael Gómez", "email": "rafael.gomez@bianca-ai.com", "owner_code": "RG"}],
         ["bianca-ai.com"],
     )
-    assert "Acme Foods" in prompt and "Jane (COO)" in prompt and "Ramiro Godfrid" in prompt
+    assert "Acme Foods" in prompt and "Jane (COO)" in prompt and "Rafael Gómez" in prompt
 
 
 def test_classify_endpoint_requires_token():
@@ -79,7 +79,7 @@ def test_classify_endpoint_requires_token():
 
 
 def email(message_id, day, body, *, incoming=False, subject="Agreement"):
-    bianca = {"address": "ramiro@bianca-ai.com", "name": "Ramiro"}
+    bianca = {"address": "rafael@bianca-ai.com", "name": "Rafael"}
     customer = {"address": "jane@acme.com", "name": "Jane"}
     sender, recipient = (customer, bianca) if incoming else (bianca, customer)
     return {
