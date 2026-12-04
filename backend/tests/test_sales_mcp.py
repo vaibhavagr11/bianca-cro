@@ -177,6 +177,29 @@ def test_evidence_search_accepts_combined_filters_and_validates_before_reading(m
     })]
 
 
+def test_matias_is_a_sales_owner_in_the_connector(mock_sales_tokens, monkeypatch):
+    """MG owns deals in the Sheet, the brief and the Hub. The connector accepts the same code as an owner
+    filter and as a founder's mailbox, and still rejects a code that is not a sales owner."""
+    calls = []
+
+    def read(_dsn, _feeds, _stale, handler, **arguments):
+        calls.append((handler.__name__, arguments["owner_code"]))
+        return {"total_matches": 0, "evidence": [], "next_offset": None}
+
+    monkeypatch.setattr(sales_mcp, "_read", read)
+    config = sales_config(sales_mcp_founders={"founder-rg": "RG", "founder-nc": "NC", "founder-mg": "MG"})
+    assert config.sales_mcp_founders["founder-mg"] == "MG"
+    with TestClient(create_app(config), base_url=BASE) as client:
+        tool = "search_sales_evidence"
+        accepted = rpc(client, "tools/call", {"name": tool, "arguments": {"owner_code": "MG"}}).json()["result"]
+        assert not accepted.get("isError"), accepted
+        rejected = rpc(client, "tools/call", {"name": tool, "arguments": {"owner_code": "GA"}}).json()["result"]
+        assert rejected["isError"]
+    assert calls == [(tool, "MG")]
+    with pytest.raises(ValueError):
+        sales_config(sales_mcp_founders={"founder-x": "XX"})
+
+
 def test_history_tools_route_calendar_months_and_validate_periods(mock_sales_tokens, monkeypatch):
     calls = []
 

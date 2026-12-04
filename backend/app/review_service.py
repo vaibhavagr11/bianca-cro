@@ -24,7 +24,7 @@ from psycopg.errors import UniqueViolation
 from app import db, review_selection
 from app.config import settings
 from app.extractor import SALES_SCOPES
-from app.pipeline import PipelineRow, TRACKED_FIELDS, is_excluded_sales_status, normalize_name
+from app.pipeline import PipelineRow, TRACKED_FIELDS, is_excluded_sales_status, normalize_name, parse_stage
 from app.review_sheets import SheetsClient, SheetConflict, SheetError, SheetWorkingClient, SheetWriteUncertain
 from app.review_identity import REVIEW_ACTORS
 from app.review_content import (
@@ -671,8 +671,10 @@ def change_status(workspace_id, row_id: str, actor: str, expected_status: str, n
             fields = {k: (str(row[k]).strip() or None) if row.get(k) is not None else None for k in TRACKED_FIELDS}
             fields["stage"] = new_status
             pipeline_row = PipelineRow(row["name"], normalize_name(row["name"]), fields)
-            conn.execute("update opportunities set stage = %s, row_hash = %s where id = %s",
-                         (new_status, pipeline_row.row_hash, row["id"]))
+            # stage_rank moves with the label. The next sync sees a matching row_hash and skips this row,
+            # so a rank left behind here would stay wrong (stage filters in the sales chat read it).
+            conn.execute("update opportunities set stage = %s, stage_rank = %s, row_hash = %s where id = %s",
+                         (new_status, parse_stage(new_status), pipeline_row.row_hash, row["id"]))
             run = conn.execute(
                 "insert into sync_runs (workspace_id, source, status, rows_received, rows_updated, finished_at)"
                 " values (%s, %s, 'succeeded', 1, 1, now()) returning id",

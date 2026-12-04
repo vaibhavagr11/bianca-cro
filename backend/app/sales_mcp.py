@@ -30,7 +30,7 @@ SALES_PATH = "/sales/mcp"
 SOURCES = ("pipeline", "gmail", "calendar", "notes")
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 ShortText = Annotated[str, Field(min_length=1, max_length=160)]
-OwnerCode = Literal["RG", "NC", "NDL"]
+OwnerCode = Literal["RG", "NC", "NDL", "MG"]
 ResultLimit = Annotated[int, Field(ge=1, le=20)]
 PageOffset = Annotated[int, Field(ge=0, le=2_147_483_647)]
 DayCount = Annotated[int, Field(ge=1, le=365)]

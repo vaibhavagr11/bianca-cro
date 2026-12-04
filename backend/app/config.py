@@ -82,7 +82,7 @@ class Settings(BaseSettings):
     sales_mcp_jwks_url: str | None = None
     sales_mcp_supabase_client_id: UUID | None = None
     sales_mcp_supabase_publishable_key: str | None = None
-    sales_mcp_founders: dict[str, Literal["RG", "NC", "NDL"] | None] = Field(default_factory=dict)
+    sales_mcp_founders: dict[str, Literal["RG", "NC", "NDL", "MG"] | None] = Field(default_factory=dict)
     sales_mcp_database_url: SecretStr | None = None
     sales_mcp_include_pilots: bool = False
     sales_mcp_stale_after_hours: int = Field(default=84, gt=0)
