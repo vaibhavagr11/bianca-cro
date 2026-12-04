@@ -1334,7 +1334,7 @@ class StatusConnection:
     def __init__(self, stage="1. Opening", removed=None):
         self.row = {"id": OPPORTUNITY, "name": "Diageo", "country": "MEX", "stage": stage, "removed_at": removed,
                     "owner_code": "RG", "primary_buyer": None, "contacts_text": None, "last_progress": None,
-                    "next_step": "- last push", "client_context": None, "row_hash": "old-hash"}
+                    "next_step": "- last push", "client_context": None, "row_hash": "old-hash", "stage_rank": 1}
         self.changes, self.runs, self.committed = [], [], False
 
     def __enter__(self):
@@ -1351,7 +1351,7 @@ class StatusConnection:
         if q.startswith("select o.*, c.name"):
             return Result([dict(self.row)] if params == (WORKSPACE, OPPORTUNITY) else [])
         if q.startswith("update opportunities set stage"):
-            self.row["stage"], self.row["row_hash"] = params[0], params[1]
+            self.row["stage"], self.row["stage_rank"], self.row["row_hash"] = params[0], params[1], params[2]
             return Result([])
         if q.startswith("insert into sync_runs"):
             self.runs.append(params[1])
@@ -1392,6 +1392,7 @@ def test_status_change_writes_the_sheet_then_mirrors_the_stage_with_history(stat
     assert StatusSheets.calls == [("Diageo", "1. Opening", "0. Paused")]
     assert result["status"] == "0. Paused" and result["company"] == "Diageo" and result["inSalesPipeline"] is False
     assert status_service.row["stage"] == "0. Paused" and status_service.row["row_hash"] != "old-hash"
+    assert status_service.row["stage_rank"] == 0       # the rank follows the label; the next sync will not repair it
     assert status_service.changes == [("1. Opening", "0. Paused")]
     assert status_service.runs == [f"sheet_review_status:{actor}"] and status_service.committed
 

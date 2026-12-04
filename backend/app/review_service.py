@@ -24,7 +24,7 @@ from psycopg.errors import UniqueViolation
 from app import db, review_selection
 from app.config import settings
 from app.extractor import SALES_SCOPES
-from app.pipeline import PipelineRow, TRACKED_FIELDS, is_excluded_sales_status, normalize_name
+from app.pipeline import PipelineRow, TRACKED_FIELDS, is_excluded_sales_status, normalize_name, parse_stage
 from app.review_sheets import SheetsClient, SheetConflict, SheetError, SheetWorkingClient, SheetWriteUncertain
 from app.review_identity import REVIEW_ACTORS
 from app.review_content import (
@@ -317,6 +317,19 @@ def _priority_enabled() -> bool:
     return bool(getattr(settings, "review_priority_selection_enabled", False))
 
 
+def _priority_active(conn) -> bool:
+    """Priority selection also needs its optional migration (021_review_priority_selection).
+
+    The setting defaults to on. A deployment that has not applied the migration must keep the
+    legacy source-level path: otherwise every build fails on the missing cache table and every
+    decision on an existing card is refused as "predates priority selection".
+    """
+    if not _priority_enabled():
+        return False
+    migrated = conn.execute("select to_regclass('review_selection_cache') as found").fetchone()
+    return bool(migrated and migrated["found"] is not None)
+
+
 def _require_safe_legacy_build(conn, workspace_id) -> None:
     """Disabling a deployed selector must not revive or retire candidate-level work."""
     if _priority_enabled():
@@ -421,7 +434,7 @@ def build_proposals(conn, workspace_id, *, force: bool = False) -> dict:
     exclusions = {_source_key(r) for r in conn.execute(
         "select source, external_id, version from review_bootstrap_exclusions where workspace_id = %s", (workspace_id,))}
     limit = max(1, settings.review_build_batch)
-    priority = _priority_enabled()
+    priority = _priority_active(conn)
     selection_budget = [min(limit, max(1, getattr(settings, "review_selection_batch", 2)))]
     for deal in deals:
         existing = conn.execute(
@@ -658,8 +671,10 @@ def change_status(workspace_id, row_id: str, actor: str, expected_status: str, n
             fields = {k: (str(row[k]).strip() or None) if row.get(k) is not None else None for k in TRACKED_FIELDS}
             fields["stage"] = new_status
             pipeline_row = PipelineRow(row["name"], normalize_name(row["name"]), fields)
-            conn.execute("update opportunities set stage = %s, row_hash = %s where id = %s",
-                         (new_status, pipeline_row.row_hash, row["id"]))
+            # stage_rank moves with the label. The next sync sees a matching row_hash and skips this row,
+            # so a rank left behind here would stay wrong (stage filters in the sales chat read it).
+            conn.execute("update opportunities set stage = %s, stage_rank = %s, row_hash = %s where id = %s",
+                         (new_status, parse_stage(new_status), pipeline_row.row_hash, row["id"]))
             run = conn.execute(
                 "insert into sync_runs (workspace_id, source, status, rows_received, rows_updated, finished_at)"
                 " values (%s, %s, 'succeeded', 1, 1, now()) returning id",
@@ -812,7 +827,7 @@ def _require_current_content(conn, workspace_id, proposal: dict) -> list[dict]:
             raise ReviewConflict("The sales evidence changed since this card was generated. Refresh the review queue before deciding.") from exc
         versions = _content_versions(sources)
     else:
-        if _priority_enabled():
+        if _priority_active(conn):
             raise ReviewConflict("This card predates priority selection. Rebuild the review queue before deciding.")
         (next_steps, context, sources, lineage), versions = _current_content(conn, workspace_id, proposal, records)
     if (not (next_steps or context) or next_steps != proposal["next_step_bullets"]

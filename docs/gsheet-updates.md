@@ -57,6 +57,11 @@ started priority review. Once priority cards or candidate decisions exist, disab
 source-level review: builds refuse that switch rather than reintroducing reviewed items or consuming deferred siblings.
 Keep selection enabled for that lifecycle. The legacy `REVIEW_MAX_*` values are ignored when selection is enabled.
 
+Until `021_review_priority_selection` is applied, the enabled setting has no effect: builds and decisions stay on
+the legacy source-level path, so an unmigrated deployment keeps working (11/28/2026). Before that change, a deployment
+with the default setting and no migration failed every build on the missing cache table and refused every decision
+with "This card predates priority selection". The legacy `REVIEW_MAX_*` values apply while it is unmigrated.
+
 ### Legacy card limits, order and Status (11/16/2026)
 
 - **Order.** Next Step bullets lead with Bianca's own actions, newest first, then items with no clear owner, then customer-owed items, then blockers. Two wordings of the same step (at least three in four meaningful words shared, four words minimum) become one bullet that keeps both sources.

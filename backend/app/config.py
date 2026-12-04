@@ -67,6 +67,9 @@ class Settings(BaseSettings):
     # While a dated Sheet step is not due yet, the extracted item that is the same step is held back until that date
     # (never one that is due or overdue by its own date). False: such items keep showing by their own rules.
     brief_sheet_hold_matching: bool = True
+    # Owner codes whose Gmail and Calendar n8n ingests. The brief's source footer names them. Add "MG" once
+    # Matias's ingestion workflows are running (BRIEF_CONNECTED_MAILBOXES=["RG","NC","MG"]).
+    brief_connected_mailboxes: list[str] = ["RG", "NC"]
     # Turn on after n8n is configured to provide receipts and check ready_to_send.
     brief_verification_required: bool = False
     brief_verification_feeds: list[str] = ["gmail:RG", "gmail:NC", "calendar:RG", "calendar:NC", "notes", "pipeline"]
@@ -82,7 +85,7 @@ class Settings(BaseSettings):
     sales_mcp_jwks_url: str | None = None
     sales_mcp_supabase_client_id: UUID | None = None
     sales_mcp_supabase_publishable_key: str | None = None
-    sales_mcp_founders: dict[str, Literal["RG", "NC", "NDL"] | None] = Field(default_factory=dict)
+    sales_mcp_founders: dict[str, Literal["RG", "NC", "NDL", "MG"] | None] = Field(default_factory=dict)
     sales_mcp_database_url: SecretStr | None = None
     sales_mcp_include_pilots: bool = False
     sales_mcp_stale_after_hours: int = Field(default=84, gt=0)

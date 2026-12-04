@@ -225,3 +225,25 @@ def test_disabled_mode_still_builds_before_migration(enabled):
     review.settings.review_priority_selection_enabled = False
     conn = BuildConnection(1)
     assert review.build_proposals(conn, WORKSPACE)["created"] == 1
+
+
+class UnmigratedConnection(PriorityConnection):
+    """Selection is enabled in settings, but migration 021 has not been applied."""
+
+    def execute(self, sql, params=()):
+        q = " ".join(sql.split())
+        if q == "select to_regclass('review_selection_cache') as found":
+            return Result([{"found": None}])
+        if "review_selection_cache" in q or "review_candidate_receipts" in q:
+            raise AssertionError("priority tables must not be queried before migration 021")
+        return super().execute(sql, params)
+
+
+def test_enabled_selection_without_migration_keeps_legacy_cards_buildable_and_decidable(enabled, monkeypatch):
+    conn = UnmigratedConnection()
+    calls = selector(monkeypatch)
+    result = review.build_proposals(conn, WORKSPACE)
+    item = conn.proposals["company-0"]
+    assert result["done"] and not calls
+    assert not item.get("selection_snapshot")
+    assert review._require_current_content(conn, WORKSPACE, item)
