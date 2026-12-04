@@ -88,11 +88,11 @@ def test_paused_deal_is_never_nudged_or_told_to_move_to_paused(brief_client):
     insights = [insight("keep", "Parked Note", "Keep following up with the buyer", SALES, type_="next_step", dated=False)]
     result = build(brief_client(BriefData(deals, [*six, once, active], insights, [])))
     text = result["text"]
-    assert "• Parked: To Buyer · no reply to our 6 emails (14d since Oct 22)" in text       # the wording before 11/17
-    assert "• Parked Once: To Buyer · no reply yet (14d since Oct 22)" in text
+    # Since 12/01 a Paused deal is out of the brief altogether (founders' request): no Waiting row, no nudge, no note.
+    for paused in ("Parked:", "Parked Once", "Parked Note"):
+        assert paused not in text and paused not in html.unescape(result["html"])
     assert "• Active: To Buyer · no reply yet, 2 weeks since your last email - follow up this week" in text
     assert text.count("follow up this week") == 1 and "consider moving to Paused" not in text
-    assert "Parked Note" not in text and "Parked Note" not in result["html"]
 
 
 def test_nudge_rules_for_paused_deals_and_undated_sources():
