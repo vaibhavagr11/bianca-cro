@@ -677,7 +677,21 @@ def build_brief_v1(dry_run: bool = False, since: datetime | None = None,
 # ---------------------------------------------------------------- v2 (deal-grouped, owner-checked, stage-aware)
 
 SOURCE_LABEL = {"gmail": "Email", "notes": "Notes", "calendar": "Meeting"}
-NICO_INBOX_CONNECTED = True  # Ramiro's and Nico's Gmail/Calendar are both ingested
+
+
+def source_coverage(connected: list[str]) -> tuple[str, bool]:
+    """(the brief's source footer, whether Nico's inbox is missing) for the mailboxes n8n ingests.
+
+    The names follow the brief's section order. With the default ["RG", "NC"] the footer reads exactly as it
+    did while the two inboxes were fixed in code.
+    """
+    codes = {str(code).strip().upper() for code in connected}
+    names = [f"{DISPLAY[code][0]}'s" for code in FOUNDER_ORDER if code in codes] or [f"{DISPLAY['RG'][0]}'s"]
+    whose = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    nico_gap = "NC" not in codes
+    missing = "Nico's inbox and calendar, WhatsApp" if nico_gap else "WhatsApp"
+    return (f"Sources: pipeline Sheet, {whose} Gmail and Calendar, meeting notes. Not connected: {missing}, "
+            "so missing activity is not proof nothing happened."), nico_gap
 
 
 def _link_for(source: str, unit_id: str | None, meta: dict | None) -> str | None:
@@ -1226,10 +1240,7 @@ def build_brief_v2(dry_run: bool = False, since: datetime | None = None,
         from_notes = all(rec["source"] == "notes" for _, rec, kind in events if kind == "undated")
         backfill = (backfill + " " if backfill else "") + brief_v2.undated_note(undated_events, undated, from_notes)
 
-    coverage = ("Sources: pipeline Sheet, Ramiro's and Nico's Gmail and Calendar, meeting notes. Not connected: "
-                "WhatsApp, so missing activity is not proof nothing happened." if NICO_INBOX_CONNECTED else
-                "Sources: pipeline Sheet, Ramiro's Gmail and Calendar, meeting notes. Not connected: Nico's inbox "
-                "and calendar, WhatsApp, so missing activity is not proof nothing happened.")
+    coverage, nico_gap = source_coverage(settings.brief_connected_mailboxes)
     labels = brief_v2.completable(sections + full_sections, full_ndl)
     completion_urls = {ref: actions.link(ref, *label) for ref, label in labels.items()} \
         if settings.brief_action_secret else {}
@@ -1240,7 +1251,7 @@ def build_brief_v2(dry_run: bool = False, since: datetime | None = None,
                                  client, settings.anthropic_model)
     brief_id = uuid4()
     brief_url = None if dry_run else f"{settings.public_base_url.rstrip('/')}/review/app?tab=daily-brief&brief={brief_id}"
-    html_body = brief_v2.render(sections, ndl, changes, today, len(deals), coverage, not NICO_INBOX_CONNECTED,
+    html_body = brief_v2.render(sections, ndl, changes, today, len(deals), coverage, nico_gap,
                                 backfill, action_url, ndl_review, display=display, more_changes=more_changes,
                                 left_changes=left_changes, hub_url=brief_url)
     full_backfill = backfill
@@ -1248,7 +1259,7 @@ def build_brief_v2(dry_run: bool = False, since: datetime | None = None,
         full_undated = brief_v2.undated_note(undated_events, undated, from_notes, full=True)
         full_backfill = backfill.replace(brief_v2.undated_note(undated_events, undated, from_notes), full_undated)
     full_html = brief_v2.render(full_sections, full_ndl, full_changes, today, len(deals), coverage,
-                                not NICO_INBOX_CONNECTED, full_backfill, action_url, full_ndl_review,
+                                nico_gap, full_backfill, action_url, full_ndl_review,
                                 display=display, full=True)
     text_body = brief_v2.plain_text(sections, today, ndl_review, display=display, hub_url=brief_url)
     subj = brief_v2.subject(sections, today)
